@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2.5D Parallax Hero Banner</title>
+  <style>
+    :root {
+      --page-bg: #07090e;
+      --text-primary: #f8fafc;
+      --text-secondary: rgba(241, 245, 249, 0.78);
+      --accent: #38bdf8;
+      --accent-ink: #04131d;
+      --scrim-color: 7, 10, 18;
+      --focal-x: 50%;
+      --focal-y: 50%;
+      --font-display: "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--page-bg);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    /* =========================================================================
+       Minimal Navigation Bar (Optional — hide via SCENE_CONFIG.navbar.enabled)
+       ========================================================================= */
+    .hero-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px clamp(20px, 5vw, 56px);
+      background: linear-gradient(to bottom, rgba(var(--scrim-color), 0.56), transparent);
+      transition: background 0.3s ease, backdrop-filter 0.3s ease;
+    }
+
+    .hero-nav.is-scrolled {
+      background: rgba(var(--scrim-color), 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hero-nav.is-hidden {
+      display: none;
+    }
+
+    .nav-brand {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-cta {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      backdrop-filter: blur(10px);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .nav-cta:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    /* =========================================================================
+       2.5D Parallax Hero Section (Drop-in self-contained section)
+       ========================================================================= */
+    .parallax-hero {
+      position: relative;
+      width: 100%;
+      height: 100svh;
+      min-height: 600px;
+      overflow: hidden;
+      background: var(--page-bg);
+      perspective: 1400px;
+      isolation: isolate;
+    }
+
+    .hero-stage {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .hero-layer {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    .hero-layer img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: var(--focal-x) var(--focal-y);
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Z-Interleaved Giant Display Typography (sandwiched between RGBA layers!) */
+    .hero-backdrop-title {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: var(--bt-top, 18svh);
+      pointer-events: none;
+      will-change: transform;
+      text-align: center;
+      padding-inline: 4vw;
+    }
+
+    .hero-backdrop-title span {
+      font-family: var(--font-display);
+      font-size: var(--bt-size, clamp(3.8rem, 14vw, 12.5rem));
+      font-weight: 800;
+      line-height: 0.92;
+      letter-spacing: var(--bt-tracking, 0.04em);
+      color: var(--bt-color, rgba(255, 255, 255, 0.9));
+      text-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+      user-select: none;
+    }
+
+    /* Directional Readability Scrims */
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    .hero-scrim[data-scrim="left"] {
+      background:
+        linear-gradient(95deg, rgba(var(--scrim-color), 0.78) 0%, rgba(var(--scrim-color), 0.42) 44%, rgba(var(--scrim-color), 0.08) 76%),
+        linear-gradient(to top, rgba(var(--scrim-color), 0.72) 0%, transparent 32%);
+    }
+
+    .hero-scrim[data-scrim="bottom"] {
+      background:
+        linear-gradient(to top, rgba(var(--scrim-color), 0.88) 0%, rgba(var(--scrim-color), 0.46) 38%, rgba(var(--scrim-color), 0.1) 70%);
+    }
+
+    .hero-scrim[data-scrim="radial"] {
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 54%, rgba(var(--scrim-color), 0.54), rgba(var(--scrim-color), 0.24) 70%, rgba(var(--scrim-color), 0.65) 100%);
+    }
+
+    .hero-scrim[data-scrim="none"] {
+      background: linear-gradient(to top, rgba(var(--scrim-color), 0.7) 0%, transparent 24%);
+    }
+
+    /* Foreground Editorial Copy & CTA Layer */
+    .hero-content-wrap {
+      position: relative;
+      z-index: 40;
+      width: 100%;
+      height: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 110px clamp(20px, 5vw, 56px) clamp(48px, 7vh, 84px);
+      display: flex;
+      pointer-events: none;
+    }
+
+    .hero-content-wrap[data-layout="left"] {
+      align-items: center;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    .hero-content-wrap[data-layout="bottom-left"] {
+      align-items: flex-end;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    .hero-content-wrap[data-layout="center"] {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .hero-content-wrap[data-layout="bottom-center"] {
+      align-items: flex-end;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .hero-copy {
+      max-width: 620px;
+      pointer-events: auto;
+    }
+
+    .hero-content-wrap[data-layout="center"] .hero-copy,
+    .hero-content-wrap[data-layout="bottom-center"] .hero-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      margin-bottom: 18px;
+    }
+
+    .hero-eyebrow::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(2.4rem, 5.4vw, 4.6rem);
+      font-weight: 750;
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      text-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+      margin-bottom: 18px;
+    }
+
+    .hero-subtitle {
+      font-size: clamp(1rem, 1.35vw, 1.18rem);
+      line-height: 1.65;
+      color: var(--text-secondary);
+      max-width: 52ch;
+      margin-bottom: 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-primary, .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+
+    /* Scroll Indicator */
+    .scroll-cue {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 42;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.56);
+      pointer-events: none;
+    }
+
+    .scroll-cue-line {
+      width: 1px;
+      height: 26px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0.65), transparent);
+      animation: scrollPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes scrollPulse {
+      0%, 100% { transform: scaleY(0.5); opacity: 0.4; transform-origin: top; }
+      50% { transform: scaleY(1); opacity: 1; transform-origin: top; }
+    }
+
+    /* Optional Debug Mode (?debug=1 or Shift+D) */
+    body.mode-exploded .hero-scrim,
+    body.mode-exploded .hero-content-wrap,
+    body.mode-exploded .scroll-cue {
+      opacity: 0.12;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    body.mode-exploded .hero-layer {
+      outline: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .debug-bar {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 120;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(12, 16, 26, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      font-size: 12px;
+    }
+
+    body.debug-visible .debug-bar {
+      display: flex;
+    }
+
+    .debug-bar button {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .debug-bar button.is-active {
+      background: rgba(56, 189, 248, 0.28);
+      color: #e0f2fe;
+    }
+
+    /* =========================================================================
+       Below-the-Fold Demo Section (Shows smooth scroll parallax transition)
+       Remove or replace with your real page content when embedding.
+       ========================================================================= */
+    .below-fold {
+      position: relative;
+      z-index: 50;
+      background: var(--page-bg);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: clamp(64px, 10vh, 120px) clamp(20px, 5vw, 56px);
+    }
+
+    .below-fold-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+
+    .feature-card {
+      padding: 28px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .feature-card h3 {
+      font-size: 17px;
+      font-weight: 650;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    .feature-card p {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 768px) {
+      .nav-links {
+        display: none;
+      }
+      .hero-content-wrap {
+        padding-top: 96px;
+        padding-bottom: 64px;
+      }
+      .hero-actions {
+        width: 100%;
+      }
+      .btn-primary, .btn-secondary {
+        flex: 1 1 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="hero-nav" id="hero-nav">
+    <a class="nav-brand" id="nav-brand" href="#">BRAND</a>
+    <ul class="nav-links" id="nav-links"></ul>
+    <a class="nav-cta" id="nav-cta" href="#explore">开始体验</a>
+  </nav>
+
+  <!-- BEGIN DROP-IN 2.5D PARALLAX HERO -->
+  <section class="parallax-hero" id="parallax-hero">
+    <div class="hero-stage" id="hero-stage"></div>
+
+    <div class="hero-scrim" id="hero-scrim" data-scrim="left"></div>
+
+    <div class="hero-content-wrap" id="hero-content-wrap" data-layout="left">
+      <div class="hero-copy">
+        <div class="hero-eyebrow" id="hero-eyebrow">NEW RELEASE</div>
+        <h1 class="hero-headline" id="hero-headline">让静态视觉拥有真实空间景深</h1>
+        <p class="hero-subtitle" id="hero-subtitle">基于原生 RGBA 透明分层与 CSS 3D 视差引擎，将单张首屏主视觉转化为丝滑交互体验。</p>
+        <div class="hero-actions" id="hero-actions"></div>
+      </div>
+    </div>
+
+    <div class="scroll-cue" id="scroll-cue">
+      <span>Scroll</span>
+      <span class="scroll-cue-line"></span>
+    </div>
+  </section>
+  <!-- END DROP-IN 2.5D PARALLAX HERO -->
+
+  <section class="below-fold" id="explore">
+    <div class="below-fold-inner" id="below-fold-cards"></div>
+  </section>
+
+  <div class="debug-bar" id="debug-bar">
+    <button data-intensity="low">低</button>
+    <button data-intensity="medium">中</button>
+    <button data-intensity="high">高</button>
+    <button id="dbg-exploded">3D 拆层</button>
+  </div>
+
+  <script>
+    // >>> SCENE_CONFIG_START
+    // Customize content, theme, layout, and layers (kept inline so file:// works!)
+    window.SCENE_CONFIG = {
+      pageTitle: "2.5D Hero Banner",
+      theme: {
+        pageBg: "#07090e",
+        accent: "#38bdf8",
+        accentInk: "#04131d",
+        scrimRgb: "7, 10, 18",
+        focalPoint: [50, 48]         // [x%, y%] keeps hero subject centered across breakpoints
+      },
+      navbar: {
+        enabled: true,
+        brand: "STUDIO",
+        links: [
+          { label: "产品亮点", href: "#explore" },
+          { label: "空间架构", href: "#explore" },
+          { label: "设计语言", href: "#explore" }
+        ],
+        cta: { label: "立即探索", href: "#explore" }
+      },
+      hero: {
+        layout: "bottom-left",       // "left" | "bottom-left" | "center" | "bottom-center"
+        scrim: "bottom",             // "left" | "bottom" | "radial" | "none"
+        eyebrow: "2.5D SPATIAL HERO",
+        headline: "一镜入深境，首屏即大片",
+        subtitle: "原生 RGBA 分层叠加轻量交互引擎，在任意屏幕保持像素级锐利与真实电影景深。",
+        primaryCta: { label: "探索详情", href: "#explore" },
+        secondaryCta: { label: "查看分层 (Shift+D)", href: "#debug" },
+        // Optional giant display typography sandwiched BETWEEN depth layers!
+        // Set to null if artwork framing doesn't leave clean space behind foreground subject.
+        backdropTitle: {
+          text: "DEPTH",
+          insertAfterIndex: 1,       // 0-based index into layers[] (e.g. 1 = after L2, behind L3!)
+          depth: 0.44,
+          topPct: 16,                // svh from top
+          fontSize: "clamp(4.5rem, 17vw, 15rem)",
+          color: "rgba(255, 255, 255, 0.88)",
+          tracking: "0.08em"
+        }
+      },
+      belowFoldCards: [
+        { title: "原生真透明 RGBA 分层", desc: "每个景深平面独立承载半透明边缘与完整补全背景，杜绝平面拉伸与 AI 形变。" },
+        { title: "纯原生前端开箱集成", desc: "标准 HTML/CSS/JS 实现，双击即可本地预览，也可直接抽离 Hero 区块嵌入现有站点。" },
+        { title: "多维自然交互响应", desc: "无缝融合鼠标视差、滚动景深过渡与呼吸微动，自动适配移动端并尊重减弱动态偏好。" }
+      ],
+      parallax: {
+        intensity: "medium",         // "low" | "medium" | "high"
+        autoDrift: true,
+        scrollParallax: true
+      },
+      // Ordered back-to-front (painter's order).
+      layers: [
+        { id: "L1", name: "远景背景", src: "./layers/L1.png", depth: 0.14, blurPx: 0.5 },
+        { id: "L2", name: "中景环境", src: "./layers/L2.png", depth: 0.40 },
+        { id: "L3", name: "视觉主体", src: "./layers/L3.png", depth: 0.72, motion: { bobY: 3.5, freq: 0.4 } },
+        { id: "L4", name: "前景框景", src: "./layers/L4.png", depth: 1.0, motion: { bobX: 2.5, rotDeg: 0.4, rotPivot: [50, 100], freq: 0.32 } }
+      ]
+    };
+    // <<< SCENE_CONFIG_END
+  </script>
+
+  <script>
+    (function () {
+      const cfg = window.SCENE_CONFIG;
+      const PRESETS = {
+        low:    { shiftX: 12, shiftY: 6,  tiltX: 0.8, tiltY: 1.2, scrollFactor: 0.16, overscan: 1.06 },
+        medium: { shiftX: 22, shiftY: 11, tiltX: 1.4, tiltY: 2.1, scrollFactor: 0.26, overscan: 1.09 },
+        high:   { shiftX: 36, shiftY: 18, tiltX: 2.4, tiltY: 3.4, scrollFactor: 0.36, overscan: 1.15 }
+      };
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('debug') === '1') {
+        document.body.classList.add('debug-visible');
+      }
+
+      // Apply Theme Tokens
+      const root = document.documentElement.style;
+      const t = cfg.theme || {};
+      if (t.pageBg) root.setProperty('--page-bg', t.pageBg);
+      if (t.accent) root.setProperty('--accent', t.accent);
+      if (t.accentInk) root.setProperty('--accent-ink', t.accentInk);
+      if (t.scrimRgb) root.setProperty('--scrim-color', t.scrimRgb);
+      if (Array.isArray(t.focalPoint)) {
+        root.setProperty('--focal-x', t.focalPoint[0] + '%');
+        root.setProperty('--focal-y', t.focalPoint[1] + '%');
+      }
+      document.title = cfg.pageTitle || '2.5D Hero Banner';
+
+      // Populate Navbar
+      const navEl = document.getElementById('hero-nav');
+      if (!cfg.navbar || cfg.navbar.enabled === false) {
+        navEl.classList.add('is-hidden');
+      } else {
+        document.getElementById('nav-brand').textContent = cfg.navbar.brand || '';
+        const ul = document.getElementById('nav-links');
+        (cfg.navbar.links || []).forEach((lnk) => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = lnk.href || '#';
+          a.textContent = lnk.label;
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        const cta = document.getElementById('nav-cta');
+        if (cfg.navbar.cta) {
+          cta.textContent = cfg.navbar.cta.label;
+          cta.href = cfg.navbar.cta.href || '#';
+        } else {
+          cta.style.display = 'none';
+        }
+      }
+
+      // Populate Hero Foreground Content
+      const heroCfg = cfg.hero || {};
+      document.getElementById('hero-scrim').dataset.scrim = heroCfg.scrim || 'left';
+      document.getElementById('hero-content-wrap').dataset.layout = heroCfg.layout || 'left';
+
+      const eyebrowEl = document.getElementById('hero-eyebrow');
+      if (heroCfg.eyebrow) eyebrowEl.textContent = heroCfg.eyebrow;
+      else eyebrowEl.style.display = 'none';
+
+      document.getElementById('hero-headline').textContent = heroCfg.headline || '';
+      const subEl = document.getElementById('hero-subtitle');
+      if (heroCfg.subtitle) subEl.textContent = heroCfg.subtitle;
+      else subEl.style.display = 'none';
+
+      const actionsEl = document.getElementById('hero-actions');
+      if (heroCfg.primaryCta) {
+        const a = document.createElement('a');
+        a.className = 'btn-primary';
+        a.href = heroCfg.primaryCta.href || '#explore';
+        a.textContent = heroCfg.primaryCta.label;
+        actionsEl.appendChild(a);
+      }
+      if (heroCfg.secondaryCta) {
+        const a = document.createElement('a');
+        a.className = 'btn-secondary';
+        a.href = heroCfg.secondaryCta.href || '#';
+        a.textContent = heroCfg.secondaryCta.label;
+        if (heroCfg.secondaryCta.href === '#debug') {
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.body.classList.add('debug-visible');
+            state.exploded = !state.exploded;
+            syncDebugUI();
+          });
+        }
+        actionsEl.appendChild(a);
+      }
+
+      // Populate Below-the-Fold Cards
+      const cardsWrap = document.getElementById('below-fold-cards');
+      const cards = cfg.belowFoldCards || [];
+      if (cards.length === 0) {
+        document.getElementById('explore').style.display = 'none';
+        document.getElementById('scroll-cue').style.display = 'none';
+      } else {
+        cards.forEach((c) => {
+          const div = document.createElement('article');
+          div.className = 'feature-card';
+          const h3 = document.createElement('h3');
+          h3.textContent = c.title;
+          const p = document.createElement('p');
+          p.textContent = c.desc;
+          div.appendChild(h3);
+          div.appendChild(p);
+          cardsWrap.appendChild(div);
+        });
+      }
+
+      // Build Stacked RGBA Layers + Optional Z-Interleaved Backdrop Title
+      const heroEl = document.getElementById('parallax-hero');
+      const stage = document.getElementById('hero-stage');
+      const renderItems = [];
+      let zCounter = 5;
+
+      cfg.layers.forEach((layer, idx) => {
+        const el = document.createElement('div');
+        el.className = 'hero-layer';
+        el.style.zIndex = String(zCounter++);
+
+        const img = document.createElement('img');
+        img.src = layer.src;
+        img.alt = layer.name || layer.id;
+        img.decoding = 'async';
+        if (layer.blurPx && layer.blurPx > 0) {
+          img.style.filter = 'blur(' + layer.blurPx + 'px)';
+        }
+        if (layer.motion && Array.isArray(layer.motion.rotPivot)) {
+          img.style.transformOrigin = layer.motion.rotPivot[0] + '% ' + layer.motion.rotPivot[1] + '%';
+        }
+        el.appendChild(img);
+        stage.appendChild(el);
+        renderItems.push({ kind: 'layer', el, meta: layer });
+
+        // Insert Z-sandwiched backdrop typography right after configured layer index
+        const bt = heroCfg.backdropTitle;
+        if (bt && bt.text && bt.insertAfterIndex === idx) {
+          const btEl = document.createElement('div');
+          btEl.className = 'hero-backdrop-title';
+          btEl.style.zIndex = String(zCounter++);
+          btEl.style.setProperty('--bt-top', (bt.topPct ?? 16) + 'svh');
+          if (bt.fontSize) btEl.style.setProperty('--bt-size', bt.fontSize);
+          if (bt.color) btEl.style.setProperty('--bt-color', bt.color);
+          if (bt.tracking) btEl.style.setProperty('--bt-tracking', bt.tracking);
+          const span = document.createElement('span');
+          span.textContent = bt.text;
+          btEl.appendChild(span);
+          stage.appendChild(btEl);
+          renderItems.push({ kind: 'title', el: btEl, meta: { depth: bt.depth ?? 0.45 } });
+        }
+      });
+
+      // State
+      const state = {
+        intensity: (cfg.parallax && cfg.parallax.intensity) || 'medium',
+        autoDrift: reducedMotion ? false : !(cfg.parallax && cfg.parallax.autoDrift === false),
+        scrollParallax: reducedMotion ? false : !(cfg.parallax && cfg.parallax.scrollParallax === false),
+        exploded: false,
+        explodedProgress: 0,
+        pointerX: 0,
+        pointerY: 0,
+        smoothX: 0,
+        smoothY: 0,
+        lastPointerTime: 0,
+        inView: true
+      };
+
+      // Pause GPU loop when Hero scrolls out of view
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          state.inView = entries[0].isIntersecting;
+        }, { threshold: 0.01 });
+        io.observe(heroEl);
+      }
+
+      // Events
+      window.addEventListener('pointermove', (e) => {
+        state.pointerX = (e.clientX / window.innerWidth - 0.5) * 2;
+        state.pointerY = (e.clientY / window.innerHeight - 0.5) * 2;
+        state.lastPointerTime = performance.now();
+      }, { passive: true });
+
+      window.addEventListener('scroll', () => {
+        navEl.classList.toggle('is-scrolled', window.scrollY > 36);
+      }, { passive: true });
+
+      // Debug Controls
+      function syncDebugUI() {
+        document.body.classList.toggle('mode-exploded', state.exploded);
+        document.querySelectorAll('#debug-bar [data-intensity]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.intensity === state.intensity);
+        });
+        document.getElementById('dbg-exploded').classList.toggle('is-active', state.exploded);
+      }
+
+      document.querySelectorAll('#debug-bar [data-intensity]').forEach((btn) => {
+        btn.addEventListener('click', () => { state.intensity = btn.dataset.intensity; syncDebugUI(); });
+      });
+      document.getElementById('dbg-exploded').addEventListener('click', () => {
+        state.exploded = !state.exploded;
+        syncDebugUI();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+          document.body.classList.toggle('debug-visible');
+        }
+      });
+
+      // Main 60fps Loop
+      const startTs = performance.now();
+      function tick(now) {
+        if (!document.hidden && state.inView) {
+          const tSec = (now - startTs) * 0.001;
+          const preset = PRESETS[state.intensity] || PRESETS.medium;
+          const heroH = Math.max(1, heroEl.offsetHeight);
+          const clampedScrollY = state.scrollParallax ? Math.min(heroH, Math.max(0, window.scrollY)) : 0;
+
+          const idleWeight = Math.min(1, Math.max(0, (now - state.lastPointerTime - 1500) / 2400));
+          const driftX = state.autoDrift ? Math.sin(tSec * 0.34) * 0.36 : 0;
+          const driftY = state.autoDrift ? Math.cos(tSec * 0.34) * 0.16 : 0;
+
+          const targetX = state.autoDrift
+            ? state.pointerX * (1 - idleWeight * 0.7) + driftX * (0.3 + idleWeight * 0.7)
+            : state.pointerX;
+          const targetY = state.autoDrift
+            ? state.pointerY * (1 - idleWeight * 0.7) + driftY * (0.3 + idleWeight * 0.7)
+            : state.pointerY;
+
+          state.smoothX += (targetX - state.smoothX) * 0.055;
+          state.smoothY += (targetY - state.smoothY) * 0.055;
+
+          const targetEp = state.exploded ? 1 : 0;
+          state.explodedProgress += (targetEp - state.explodedProgress) * 0.1;
+          if (Math.abs(targetEp - state.explodedProgress) < 0.001) state.explodedProgress = targetEp;
+          const ep = state.explodedProgress;
+
+          const tiltY = state.smoothX * preset.tiltY;
+          const tiltX = -state.smoothY * preset.tiltX;
+          const curScale = 1 * (1 - ep) + 0.72 * ep;
+          const curRotX = tiltX * (1 - ep) + 14 * ep;
+          const curRotY = tiltY * (1 - ep) + -30 * ep;
+          stage.style.transform =
+            'scale(' + curScale.toFixed(4) + ') rotateX(' + curRotX.toFixed(3) + 'deg) rotateY(' + curRotY.toFixed(3) + 'deg)';
+
+          const breathe = state.autoDrift ? 1 + 0.01 * (1 - Math.cos(tSec * 0.48)) : 1;
+          const mid = (renderItems.length - 1) * 0.5;
+          const gap = Math.min(72, Math.max(44, 240 / Math.max(1, renderItems.length)));
+
+          renderItems.forEach((item, i) => {
+            const m = item.meta.motion || {};
+            const depth = item.meta.depth ?? 0.5;
+            const freq = (m.freq ?? 0.45) * Math.PI * 2;
+            const phase = m.phase ?? 0;
+
+            const bx = reducedMotion ? 0 : (m.bobX || 0) * Math.cos(tSec * freq + phase);
+            const by = reducedMotion ? 0 : (m.bobY || 0) * Math.sin(tSec * freq + phase);
+            const rot = reducedMotion ? 0 : (m.rotDeg || 0) * Math.sin(tSec * freq + phase);
+
+            // Geometrically gap-free scroll parallax: foreground (depth=1) scrolls 1:1 with page,
+            // while farther layers lag behind (+ty < scrollY), preventing both top & bottom gaps.
+            const scrollYOffset = clampedScrollY * preset.scrollFactor * Math.max(0, 1 - depth);
+            const tx = (-state.smoothX * preset.shiftX * depth + bx) * (1 - ep);
+            const ty = (-state.smoothY * preset.shiftY * depth + by + scrollYOffset) * (1 - ep);
+            const tz = ((i - mid) * gap) * ep;
+
+            if (item.kind === 'title') {
+              item.el.style.transform =
+                'translate3d(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px, ' + tz.toFixed(2) + 'px)';
+            } else {
+              const normalScale = preset.overscan * (1 + (breathe - 1) * (0.4 + depth * 0.85));
+              const layerScale = normalScale * (1 - ep) + 1.0 * ep;
+              const curRotZ = rot * (1 - ep);
+              item.el.style.transform =
+                'translate3d(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px, ' + tz.toFixed(2) + 'px) ' +
+                'scale(' + layerScale.toFixed(4) + ') ' +
+                (Math.abs(curRotZ) > 0.005 ? 'rotate(' + curRotZ.toFixed(3) + 'deg)' : '');
+            }
+          });
+        }
+        requestAnimationFrame(tick);
+      }
+
+      syncDebugUI();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
