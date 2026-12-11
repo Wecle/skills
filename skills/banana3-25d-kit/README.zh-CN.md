@@ -32,11 +32,21 @@
 
 ![原生 RGBA 图层拆解对比](assets/showcase/showcase_layers.png)
 
-### 3D 拆层透视预览 & 网页首屏大图
+### 多形态交互视图 & 电影级网页首屏
 
-| 2.5D 交互预览（3D 拆层透视） | 网页首屏大图（立体文字夹层排版） |
+| 3D 破框立体卡 | 手机景深锁屏时钟 |
+| :---: | :---: |
+| ![3D 破框立体卡](assets/showcase/showcase_3d_card.png) | ![手机景深锁屏时钟](assets/showcase/showcase_lockscreen.png) |
+
+| 3D 拆层透视 & 连续展开滑块 | 电影级网页首屏大图（Hero） |
 | :---: | :---: |
 | ![3D 拆层透视](assets/showcase/showcase_3d_stack.png) | ![网页首屏大图 Hero](assets/showcase/showcase_hero.png) |
+
+### 希区柯克变焦 & 浏览器内实时调层
+
+| 希区柯克变焦无缝循环 | 单层深度/柔焦微调与单文件保存 |
+| :---: | :---: |
+| ![希区柯克变焦循环](assets/showcase/demo_dolly_zoom.gif) | ![浏览器内图层微调](assets/showcase/showcase_layer_editor.png) |
 
 ---
 

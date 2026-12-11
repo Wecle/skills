@@ -32,11 +32,21 @@
 
 ![Native RGBA Layer Breakdown](assets/showcase/showcase_layers.png)
 
-### Interactive 3D Layer Stack & Webpage Hero
+### Interactive View Modes & Webpage Hero
 
-| 3D Exploded Layer Preview | Webpage Hero with Layered Typography |
+| 3D Pop-Out Card | Spatial Depth Lockscreen Clock |
+| :---: | :---: |
+| ![3D Pop-Out Card](assets/showcase/showcase_3d_card.png) | ![Spatial Depth Lockscreen Clock](assets/showcase/showcase_lockscreen.png) |
+
+| Continuous 3D Exploded Layer Stack | Cinema-Grade Webpage Hero |
 | :---: | :---: |
 | ![3D Exploded Layer Stack](assets/showcase/showcase_3d_stack.png) | ![2.5D Webpage Hero Banner](assets/showcase/showcase_hero.png) |
+
+### Dolly Zoom & Live Layer Tuning
+
+| Dolly Zoom Seamless Loop | Live Per-Layer Tuning & Save HTML |
+| :---: | :---: |
+| ![Dolly Zoom Loop](assets/showcase/demo_dolly_zoom.gif) | ![Live Layer Editor](assets/showcase/showcase_layer_editor.png) |
 
 ---
 
