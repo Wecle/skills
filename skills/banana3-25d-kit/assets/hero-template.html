@@ -8,7 +8,7 @@
     :root {
       --page-bg: #07090e;
       --text-primary: #f8fafc;
-      --text-secondary: rgba(241, 245, 249, 0.78);
+      --text-secondary: rgba(241, 245, 249, 0.8);
       --accent: #38bdf8;
       --accent-ink: #04131d;
       --scrim-color: 7, 10, 18;
@@ -16,6 +16,30 @@
       --focal-y: 50%;
       --font-display: "SF Pro Display", "Segoe UI", "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+      --headline-weight: 740;
+      --headline-tracking: -0.025em;
+    }
+
+    /* Subject-Authentic Typography Presets (selected via SCENE_CONFIG.theme.fontPreset) */
+    [data-font-preset="editorial"] {
+      --font-display: "Didot", "Bodoni MT", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+      --headline-weight: 500;
+      --headline-tracking: -0.01em;
+    }
+    [data-font-preset="architectural"] {
+      --font-display: "Helvetica Neue", "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      --headline-weight: 450;
+      --headline-tracking: 0.06em;
+    }
+    [data-font-preset="eastern"] {
+      --font-display: "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif SC", Georgia, serif;
+      --headline-weight: 600;
+      --headline-tracking: 0.04em;
+    }
+    [data-font-preset="poster"] {
+      --font-display: "SF Pro Display", "Impact", "Arial Narrow", "PingFang SC", sans-serif;
+      --headline-weight: 850;
+      --headline-tracking: -0.035em;
     }
 
     *, *::before, *::after {
@@ -37,7 +61,7 @@
     }
 
     /* =========================================================================
-       Minimal Navigation Bar (Optional — hide via SCENE_CONFIG.navbar.enabled)
+       Minimal Navigation Bar (Hidden at scrollY=0 by default for cinema cover)
        ========================================================================= */
     .hero-nav {
       position: fixed;
@@ -48,12 +72,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px clamp(20px, 5vw, 56px);
-      background: linear-gradient(to bottom, rgba(var(--scrim-color), 0.56), transparent);
-      transition: background 0.3s ease, backdrop-filter 0.3s ease;
+      padding: 16px clamp(20px, 5vw, 56px);
+      background: linear-gradient(to bottom, rgba(var(--scrim-color), 0.48), transparent);
+      transition: opacity 0.35s ease, transform 0.35s ease, background 0.3s ease, backdrop-filter 0.3s ease;
+    }
+
+    .hero-nav.is-reveal-on-scroll:not(.is-scrolled) {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px);
     }
 
     .hero-nav.is-scrolled {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
       background: rgba(var(--scrim-color), 0.78);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -68,7 +101,7 @@
       font-family: var(--font-display);
       font-size: 15px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--text-primary);
       text-decoration: none;
@@ -118,7 +151,7 @@
       position: relative;
       width: 100%;
       height: 100svh;
-      min-height: 600px;
+      min-height: 580px;
       overflow: hidden;
       background: var(--page-bg);
       perspective: 1400px;
@@ -157,7 +190,7 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding-top: var(--bt-top, 18svh);
+      padding-top: var(--bt-top, 16svh);
       pointer-events: none;
       will-change: transform;
       text-align: center;
@@ -166,12 +199,13 @@
 
     .hero-backdrop-title span {
       font-family: var(--font-display);
-      font-size: var(--bt-size, clamp(3.8rem, 14vw, 12.5rem));
+      font-size: var(--bt-size, clamp(3.6rem, min(14vw, 22dvh), 13.5rem));
       font-weight: 800;
       line-height: 0.92;
-      letter-spacing: var(--bt-tracking, 0.04em);
+      letter-spacing: var(--bt-tracking, 0.06em);
       color: var(--bt-color, rgba(255, 255, 255, 0.9));
-      text-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+      text-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+      white-space: pre-line;
       user-select: none;
     }
 
@@ -185,25 +219,25 @@
 
     .hero-scrim[data-scrim="left"] {
       background:
-        linear-gradient(95deg, rgba(var(--scrim-color), 0.78) 0%, rgba(var(--scrim-color), 0.42) 44%, rgba(var(--scrim-color), 0.08) 76%),
-        linear-gradient(to top, rgba(var(--scrim-color), 0.72) 0%, transparent 32%);
+        linear-gradient(95deg, rgba(var(--scrim-color), 0.74) 0%, rgba(var(--scrim-color), 0.36) 44%, rgba(var(--scrim-color), 0.04) 76%),
+        linear-gradient(to top, rgba(var(--scrim-color), 0.65) 0%, transparent 28%);
     }
 
     .hero-scrim[data-scrim="bottom"] {
       background:
-        linear-gradient(to top, rgba(var(--scrim-color), 0.88) 0%, rgba(var(--scrim-color), 0.46) 38%, rgba(var(--scrim-color), 0.1) 70%);
+        linear-gradient(to top, rgba(var(--scrim-color), 0.84) 0%, rgba(var(--scrim-color), 0.4) 36%, rgba(var(--scrim-color), 0.06) 66%);
     }
 
     .hero-scrim[data-scrim="radial"] {
       background:
-        radial-gradient(ellipse 68% 58% at 50% 54%, rgba(var(--scrim-color), 0.54), rgba(var(--scrim-color), 0.24) 70%, rgba(var(--scrim-color), 0.65) 100%);
+        radial-gradient(ellipse 68% 58% at 50% 54%, rgba(var(--scrim-color), 0.48), rgba(var(--scrim-color), 0.18) 68%, rgba(var(--scrim-color), 0.56) 100%);
     }
 
     .hero-scrim[data-scrim="none"] {
-      background: linear-gradient(to top, rgba(var(--scrim-color), 0.7) 0%, transparent 24%);
+      background: linear-gradient(to top, rgba(var(--scrim-color), 0.55) 0%, transparent 20%);
     }
 
-    /* Foreground Editorial Copy & CTA Layer */
+    /* Foreground Editorial Copy & CTA Layer (height-aware responsive spacing) */
     .hero-content-wrap {
       position: relative;
       z-index: 40;
@@ -211,7 +245,7 @@
       height: 100%;
       max-width: 1320px;
       margin: 0 auto;
-      padding: 110px clamp(20px, 5vw, 56px) clamp(48px, 7vh, 84px);
+      padding: clamp(56px, 8svh, 96px) clamp(20px, 5vw, 56px) clamp(40px, 6.5svh, 76px);
       display: flex;
       pointer-events: none;
     }
@@ -256,46 +290,31 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
       font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: var(--text-primary);
-      margin-bottom: 18px;
-    }
-
-    .hero-eyebrow::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
+      color: rgba(248, 250, 252, 0.78);
+      margin-bottom: 14px;
     }
 
     .hero-headline {
       font-family: var(--font-display);
-      font-size: clamp(2.4rem, 5.4vw, 4.6rem);
-      font-weight: 750;
-      line-height: 1.06;
-      letter-spacing: -0.025em;
+      font-size: clamp(2.1rem, min(5.2vw, 7.2dvh), 4.5rem);
+      font-weight: var(--headline-weight);
+      line-height: 1.07;
+      letter-spacing: var(--headline-tracking);
       color: var(--text-primary);
-      text-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
-      margin-bottom: 18px;
+      text-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
+      margin-bottom: 16px;
     }
 
     .hero-subtitle {
-      font-size: clamp(1rem, 1.35vw, 1.18rem);
+      font-size: clamp(0.95rem, min(1.3vw, 2.2dvh), 1.15rem);
       line-height: 1.65;
       color: var(--text-secondary);
-      max-width: 52ch;
-      margin-bottom: 30px;
+      max-width: 50ch;
+      margin-bottom: 26px;
     }
 
     .hero-actions {
@@ -310,9 +329,9 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 13px 26px;
+      padding: 12px 24px;
       border-radius: 999px;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
@@ -322,7 +341,7 @@
     .btn-primary {
       background: var(--accent);
       color: var(--accent-ink);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
     }
 
     .btn-primary:hover {
@@ -343,14 +362,14 @@
       transform: translateY(-2px);
     }
 
-    /* Scroll Indicator */
+    /* Optional Scroll Cue (off by default for cinema cover purity) */
     .scroll-cue {
       position: absolute;
       bottom: 22px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 42;
-      display: inline-flex;
+      display: none;
       flex-direction: column;
       align-items: center;
       gap: 6px;
@@ -361,9 +380,13 @@
       pointer-events: none;
     }
 
+    .scroll-cue.is-enabled {
+      display: inline-flex;
+    }
+
     .scroll-cue-line {
       width: 1px;
-      height: 26px;
+      height: 24px;
       background: linear-gradient(to bottom, rgba(255, 255, 255, 0.65), transparent);
       animation: scrollPulse 2s ease-in-out infinite;
     }
@@ -373,7 +396,7 @@
       50% { transform: scaleY(1); opacity: 1; transform-origin: top; }
     }
 
-    /* Optional Debug Mode (?debug=1 or Shift+D) */
+    /* Debug & Developer Integration Bar (?debug=1 or Shift+D) */
     body.mode-exploded .hero-scrim,
     body.mode-exploded .hero-content-wrap,
     body.mode-exploded .scroll-cue {
@@ -396,13 +419,15 @@
       z-index: 120;
       display: none;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
-      padding: 6px 10px;
+      padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(12, 16, 26, 0.85);
+      background: rgba(12, 16, 26, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.16);
       backdrop-filter: blur(14px);
       font-size: 12px;
+      max-width: calc(100vw - 32px);
     }
 
     body.debug-visible .debug-bar {
@@ -417,12 +442,47 @@
       padding: 5px 10px;
       border-radius: 999px;
       font-size: 12px;
+      font-family: inherit;
       cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .debug-bar button:hover {
+      background: rgba(255, 255, 255, 0.16);
     }
 
     .debug-bar button.is-active {
       background: rgba(56, 189, 248, 0.28);
       color: #e0f2fe;
+    }
+
+    .debug-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 0 2px;
+    }
+
+    .debug-toast {
+      position: fixed;
+      bottom: 68px;
+      right: 18px;
+      z-index: 130;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(12, 22, 34, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .debug-toast.is-show {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     /* =========================================================================
@@ -470,8 +530,8 @@
         display: none;
       }
       .hero-content-wrap {
-        padding-top: 96px;
-        padding-bottom: 64px;
+        padding-top: 72px;
+        padding-bottom: 52px;
       }
       .hero-actions {
         width: 100%;
@@ -499,7 +559,7 @@
       <div class="hero-copy">
         <div class="hero-eyebrow" id="hero-eyebrow">NEW RELEASE</div>
         <h1 class="hero-headline" id="hero-headline">让静态视觉拥有真实空间景深</h1>
-        <p class="hero-subtitle" id="hero-subtitle">基于原生 RGBA 透明分层与 CSS 3D 视差引擎，将单张首屏主视觉转化为丝滑交互体验。</p>
+        <p class="hero-subtitle" id="hero-subtitle">基于原生 RGBA 透明分层与轻量 3D 视差引擎，将单张首屏主视觉转化为丝滑交互体验。</p>
         <div class="hero-actions" id="hero-actions"></div>
       </div>
     </div>
@@ -519,8 +579,13 @@
     <button data-intensity="low">低</button>
     <button data-intensity="medium">中</button>
     <button data-intensity="high">高</button>
+    <button id="dbg-pointer">鼠标视差</button>
     <button id="dbg-exploded">3D 拆层</button>
+    <span class="debug-sep"></span>
+    <button id="dbg-copy-react">复制 React 组件</button>
+    <button id="dbg-copy-html">复制 Hero 代码</button>
   </div>
+  <div class="debug-toast" id="debug-toast">已复制到剪贴板</div>
 
   <script>
     // >>> SCENE_CONFIG_START
@@ -532,10 +597,12 @@
         accent: "#38bdf8",
         accentInk: "#04131d",
         scrimRgb: "7, 10, 18",
+        fontPreset: "modern",        // "modern" | "editorial" | "architectural" | "eastern" | "poster"
         focalPoint: [50, 48]         // [x%, y%] keeps hero subject centered across breakpoints
       },
       navbar: {
         enabled: true,
+        revealOnScroll: true,        // Hide top bar at scrollY=0 for cinema cover impact; reveal smoothly on scroll
         brand: "STUDIO",
         links: [
           { label: "产品亮点", href: "#explore" },
@@ -547,7 +614,8 @@
       hero: {
         layout: "bottom-left",       // "left" | "bottom-left" | "center" | "bottom-center"
         scrim: "bottom",             // "left" | "bottom" | "radial" | "none"
-        eyebrow: "2.5D SPATIAL HERO",
+        showScrollCue: false,        // Keep first screen clean; opt in if desired
+        eyebrow: "",
         headline: "一镜入深境，首屏即大片",
         subtitle: "原生 RGBA 分层叠加轻量交互引擎，在任意屏幕保持像素级锐利与真实电影景深。",
         primaryCta: { label: "探索详情", href: "#explore" },
@@ -559,27 +627,37 @@
           insertAfterIndex: 1,       // 0-based index into layers[] (e.g. 1 = after L2, behind L3!)
           depth: 0.44,
           topPct: 16,                // svh from top
-          fontSize: "clamp(4.5rem, 17vw, 15rem)",
+          riseOnScrollPx: 42,        // Smoothly rises upward from behind foreground roofline/subject on scroll
+          fontSize: "clamp(3.8rem, min(15vw, 22dvh), 14rem)",
           color: "rgba(255, 255, 255, 0.88)",
           tracking: "0.08em"
         }
       },
       belowFoldCards: [
-        { title: "原生真透明 RGBA 分层", desc: "每个景深平面独立承载半透明边缘与完整补全背景，杜绝平面拉伸与 AI 形变。" },
-        { title: "纯原生前端开箱集成", desc: "标准 HTML/CSS/JS 实现，双击即可本地预览，也可直接抽离 Hero 区块嵌入现有站点。" },
-        { title: "多维自然交互响应", desc: "无缝融合鼠标视差、滚动景深过渡与呼吸微动，自动适配移动端并尊重减弱动态偏好。" }
+        { title: "原生真透明 RGBA 分层", desc: "每个景深平面独立承载半透明边缘与完整补全背景，杜绝平面拉伸与画面撕裂。" },
+        { title: "物理克制与防漂移锚定", desc: "支持地平线与建筑锚定、前景门柱随滚动左右退开、以及仅背景层独立色温过渡。" },
+        { title: "开发即插即用", desc: "按 Shift+D 打开调试栏，一键复制 React 组件或纯净 Hero 区块代码直接集成进现有站点。" }
       ],
       parallax: {
         intensity: "medium",         // "low" | "medium" | "high"
+        pointerParallax: true,       // Set false for architectural/water horizons so buildings never drift like stickers
         autoDrift: true,
-        scrollParallax: true
+        scrollParallax: true,
+        // Optional scroll-driven sky/atmosphere grading strictly on L1 (mid/foreground stay 100% pure color):
+        // Example: { hueDeg: 18, saturate: 1.15, brightness: 0.88 }
+        l1ScrollFilter: null
       },
       // Ordered back-to-front (painter's order).
+      // Optional per-layer controls:
+      //   lockX / lockY: true                 (anchor architectural subject to horizon)
+      //   edgeLock: ["left"|"right"|"bottom"] (asymmetric clamping for edge-cut foreground props)
+      //   parting: "left" | "right"           (smoothly parts doorway pillars/curtains outward on scroll)
+      //   partingRangePx: 140
       layers: [
         { id: "L1", name: "远景背景", src: "./layers/L1.png", depth: 0.14, blurPx: 0.5 },
         { id: "L2", name: "中景环境", src: "./layers/L2.png", depth: 0.40 },
-        { id: "L3", name: "视觉主体", src: "./layers/L3.png", depth: 0.72, motion: { bobY: 3.5, freq: 0.4 } },
-        { id: "L4", name: "前景框景", src: "./layers/L4.png", depth: 1.0, motion: { bobX: 2.5, rotDeg: 0.4, rotPivot: [50, 100], freq: 0.32 } }
+        { id: "L3", name: "视觉主体", src: "./layers/L3.png", depth: 0.72, motion: { bobY: 3.0, freq: 0.35 } },
+        { id: "L4", name: "前景框景", src: "./layers/L4.png", depth: 1.0, motion: { bobX: 2.0, rotDeg: 0.35, rotPivot: [50, 100], freq: 0.28 } }
       ]
     };
     // <<< SCENE_CONFIG_END
@@ -589,9 +667,9 @@
     (function () {
       const cfg = window.SCENE_CONFIG;
       const PRESETS = {
-        low:    { shiftX: 12, shiftY: 6,  tiltX: 0.8, tiltY: 1.2, scrollFactor: 0.16, overscan: 1.06 },
-        medium: { shiftX: 22, shiftY: 11, tiltX: 1.4, tiltY: 2.1, scrollFactor: 0.26, overscan: 1.09 },
-        high:   { shiftX: 36, shiftY: 18, tiltX: 2.4, tiltY: 3.4, scrollFactor: 0.36, overscan: 1.15 }
+        low:    { shiftX: 12, shiftY: 6,  tiltX: 0.75, tiltY: 1.1, scrollFactor: 0.16, overscan: 1.06 },
+        medium: { shiftX: 22, shiftY: 11, tiltX: 1.3,  tiltY: 2.0, scrollFactor: 0.26, overscan: 1.09 },
+        high:   { shiftX: 36, shiftY: 18, tiltX: 2.2,  tiltY: 3.2, scrollFactor: 0.36, overscan: 1.15 }
       };
 
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -600,9 +678,11 @@
         document.body.classList.add('debug-visible');
       }
 
-      // Apply Theme Tokens
-      const root = document.documentElement.style;
+      // Apply Theme & Font Preset
+      const rootEl = document.documentElement;
+      const root = rootEl.style;
       const t = cfg.theme || {};
+      if (t.fontPreset) rootEl.setAttribute('data-font-preset', t.fontPreset);
       if (t.pageBg) root.setProperty('--page-bg', t.pageBg);
       if (t.accent) root.setProperty('--accent', t.accent);
       if (t.accentInk) root.setProperty('--accent-ink', t.accentInk);
@@ -613,11 +693,14 @@
       }
       document.title = cfg.pageTitle || '2.5D Hero Banner';
 
-      // Populate Navbar
+      // Populate Navbar (hidden at scrollY=0 by default when revealOnScroll !== false)
       const navEl = document.getElementById('hero-nav');
       if (!cfg.navbar || cfg.navbar.enabled === false) {
         navEl.classList.add('is-hidden');
       } else {
+        if (cfg.navbar.revealOnScroll !== false) {
+          navEl.classList.add('is-reveal-on-scroll');
+        }
         document.getElementById('nav-brand').textContent = cfg.navbar.brand || '';
         const ul = document.getElementById('nav-links');
         (cfg.navbar.links || []).forEach((lnk) => {
@@ -675,13 +758,13 @@
         actionsEl.appendChild(a);
       }
 
-      // Populate Below-the-Fold Cards
+      const scrollCueEl = document.getElementById('scroll-cue');
       const cardsWrap = document.getElementById('below-fold-cards');
       const cards = cfg.belowFoldCards || [];
       if (cards.length === 0) {
         document.getElementById('explore').style.display = 'none';
-        document.getElementById('scroll-cue').style.display = 'none';
       } else {
+        if (heroCfg.showScrollCue === true) scrollCueEl.classList.add('is-enabled');
         cards.forEach((c) => {
           const div = document.createElement('article');
           div.className = 'feature-card';
@@ -700,6 +783,7 @@
       const stage = document.getElementById('hero-stage');
       const renderItems = [];
       let zCounter = 5;
+      let l1ImgEl = null;
 
       cfg.layers.forEach((layer, idx) => {
         const el = document.createElement('div');
@@ -709,7 +793,7 @@
         const img = document.createElement('img');
         img.src = layer.src;
         img.alt = layer.name || layer.id;
-        img.decoding = 'async';
+        // Omit decoding="async" to guarantee crisp synchronized initial paint
         if (layer.blurPx && layer.blurPx > 0) {
           img.style.filter = 'blur(' + layer.blurPx + 'px)';
         }
@@ -718,7 +802,8 @@
         }
         el.appendChild(img);
         stage.appendChild(el);
-        renderItems.push({ kind: 'layer', el, meta: layer });
+        if (idx === 0) l1ImgEl = img;
+        renderItems.push({ kind: 'layer', index: idx, el, img, meta: layer });
 
         // Insert Z-sandwiched backdrop typography right after configured layer index
         const bt = heroCfg.backdropTitle;
@@ -734,15 +819,25 @@
           span.textContent = bt.text;
           btEl.appendChild(span);
           stage.appendChild(btEl);
-          renderItems.push({ kind: 'title', el: btEl, meta: { depth: bt.depth ?? 0.45 } });
+          renderItems.push({
+            kind: 'title',
+            el: btEl,
+            meta: {
+              depth: bt.depth ?? 0.45,
+              riseOnScrollPx: bt.riseOnScrollPx ?? 0
+            }
+          });
         }
       });
 
       // State
+      const pCfg = cfg.parallax || {};
       const state = {
-        intensity: (cfg.parallax && cfg.parallax.intensity) || 'medium',
-        autoDrift: reducedMotion ? false : !(cfg.parallax && cfg.parallax.autoDrift === false),
-        scrollParallax: reducedMotion ? false : !(cfg.parallax && cfg.parallax.scrollParallax === false),
+        intensity: pCfg.intensity || 'medium',
+        pointerParallax: reducedMotion ? false : pCfg.pointerParallax !== false,
+        autoDrift: reducedMotion ? false : pCfg.autoDrift !== false,
+        scrollParallax: reducedMotion ? false : pCfg.scrollParallax !== false,
+        l1ScrollFilter: pCfg.l1ScrollFilter || null,
         exploded: false,
         explodedProgress: 0,
         pointerX: 0,
@@ -753,7 +848,6 @@
         inView: true
       };
 
-      // Pause GPU loop when Hero scrolls out of view
       if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver((entries) => {
           state.inView = entries[0].isIntersecting;
@@ -761,16 +855,127 @@
         io.observe(heroEl);
       }
 
-      // Events
       window.addEventListener('pointermove', (e) => {
+        if (!state.pointerParallax) return;
         state.pointerX = (e.clientX / window.innerWidth - 0.5) * 2;
         state.pointerY = (e.clientY / window.innerHeight - 0.5) * 2;
         state.lastPointerTime = performance.now();
       }, { passive: true });
 
       window.addEventListener('scroll', () => {
-        navEl.classList.toggle('is-scrolled', window.scrollY > 36);
+        navEl.classList.toggle('is-scrolled', window.scrollY > 48);
       }, { passive: true });
+
+      // Developer Snippet Generators (React TSX & Clean Drop-in HTML)
+      const toastEl = document.getElementById('debug-toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 2600);
+      }
+
+      async function copyText(str, okMsg) {
+        try {
+          await navigator.clipboard.writeText(str);
+          showToast(okMsg);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = str;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(okMsg);
+        }
+      }
+
+      function generateReactComponentCode() {
+        const cleanLayers = cfg.layers.map((l, idx) => ({
+          id: l.id || ('L' + (idx + 1)),
+          name: l.name || '',
+          src: '/layers/' + (l.id || ('L' + (idx + 1))) + '.png',
+          depth: l.depth ?? 0.5,
+          ...(l.blurPx ? { blurPx: l.blurPx } : {}),
+          ...(l.lockX ? { lockX: true } : {}),
+          ...(l.lockY ? { lockY: true } : {}),
+          ...(l.parting ? { parting: l.parting, partingRangePx: l.partingRangePx ?? 140 } : {}),
+          ...(l.edgeLock && l.edgeLock.length ? { edgeLock: l.edgeLock } : {}),
+          ...(l.motion ? { motion: l.motion } : {})
+        }));
+        const bt = heroCfg.backdropTitle;
+        return [
+          'import React, { useEffect, useRef } from "react";',
+          '',
+          '// Copy your layers/L1.png..LN.png into public/layers/ before using this component.',
+          'const LAYERS = ' + JSON.stringify(cleanLayers, null, 2) + ';',
+          '',
+          'export function ParallaxHero() {',
+          '  const heroRef = useRef<HTMLElement>(null);',
+          '  const stageRef = useRef<HTMLDivElement>(null);',
+          '  const layerRefs = useRef<(HTMLDivElement | null)[]>([]);',
+          '',
+          '  useEffect(() => {',
+          '    const pointerEnabled = ' + String(state.pointerParallax) + ';',
+          '    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;',
+          '    let px = 0, py = 0, sx = 0, sy = 0, raf = 0;',
+          '    const onMove = (e: PointerEvent) => {',
+          '      if (!pointerEnabled) return;',
+          '      px = (e.clientX / window.innerWidth - 0.5) * 2;',
+          '      py = (e.clientY / window.innerHeight - 0.5) * 2;',
+          '    };',
+          '    window.addEventListener("pointermove", onMove, { passive: true });',
+          '    const tick = () => {',
+          '      const heroH = Math.max(1, heroRef.current?.offsetHeight || window.innerHeight);',
+          '      const scrollY = reduced ? 0 : Math.min(heroH, Math.max(0, window.scrollY));',
+          '      const p = scrollY / heroH;',
+          '      sx += (px - sx) * 0.055; sy += (py - sy) * 0.055;',
+          '      if (stageRef.current && pointerEnabled && !reduced) {',
+          '        stageRef.current.style.transform = `rotateX(${(-sy * 1.3).toFixed(2)}deg) rotateY(${(sx * 2.0).toFixed(2)}deg)`;',
+          '      }',
+          '      LAYERS.forEach((l: any, i) => {',
+          '        const el = layerRefs.current[i]; if (!el) return;',
+          '        const partX = l.parting === "left" ? -(l.partingRangePx ?? 140) * p : l.parting === "right" ? (l.partingRangePx ?? 140) * p : 0;',
+          '        const tx = (pointerEnabled && !l.lockX ? -sx * 22 * l.depth : 0) + partX;',
+          '        const ty = (pointerEnabled && !l.lockY ? -sy * 11 * l.depth : 0) + scrollY * 0.26 * Math.max(0, 1 - l.depth);',
+          '        el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(1.09)`;',
+          '      });',
+          '      raf = requestAnimationFrame(tick);',
+          '    };',
+          '    raf = requestAnimationFrame(tick);',
+          '    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); };',
+          '  }, []);',
+          '',
+          '  return (',
+          '    <section ref={heroRef} className="relative w-full h-[100svh] min-h-[580px] overflow-hidden bg-[#07090e]" style={{ perspective: 1400 }}>',
+          '      <div ref={stageRef} className="absolute inset-0" style={{ transformStyle: "preserve-3d" }}>',
+          '        {LAYERS.map((l: any, idx) => (',
+          '          <React.Fragment key={l.id}>',
+          '            <div ref={(el) => { layerRefs.current[idx] = el; }} className="absolute inset-0 pointer-events-none" style={{ zIndex: 5 + idx * 2 }}>',
+          '              <img src={l.src} alt={l.name} className="w-full h-full object-cover" style={{ objectPosition: "' + ((t.focalPoint && t.focalPoint[0]) ?? 50) + '% ' + ((t.focalPoint && t.focalPoint[1]) ?? 48) + '%", filter: l.blurPx ? `blur(${l.blurPx}px)` : undefined }} />',
+          '            </div>',
+          ...(bt && bt.text ? [
+          '            {idx === ' + bt.insertAfterIndex + ' && (',
+          '              <div className="absolute inset-0 flex justify-center items-start pointer-events-none" style={{ zIndex: 6 + idx * 2, paddingTop: "' + (bt.topPct ?? 16) + 'svh" }}>',
+          '                <span className="font-extrabold leading-none select-none text-white/90" style={{ fontSize: "' + (bt.fontSize || 'clamp(3.8rem, min(15vw, 22dvh), 14rem)') + '", letterSpacing: "' + (bt.tracking || '0.08em') + '" }}>' + JSON.stringify(bt.text).slice(1, -1) + '</span>',
+          '              </div>',
+          '            )}'
+          ] : []),
+          '          </React.Fragment>',
+          '        ))}',
+          '      </div>',
+          '      <div className="relative z-40 max-w-7xl mx-auto h-full px-6 md:px-14 py-16 flex items-end">',
+          '        <div className="max-w-xl">',
+          '          <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-white mb-4">' + (heroCfg.headline || '') + '</h1>',
+          '          <p className="text-base md:text-lg text-slate-200/80 mb-6">' + (heroCfg.subtitle || '') + '</p>',
+          '        </div>',
+          '      </div>',
+          '    </section>',
+          '  );',
+          '}'
+        ].join('\n');
+      }
 
       // Debug Controls
       function syncDebugUI() {
@@ -778,15 +983,28 @@
         document.querySelectorAll('#debug-bar [data-intensity]').forEach((b) => {
           b.classList.toggle('is-active', b.dataset.intensity === state.intensity);
         });
+        document.getElementById('dbg-pointer').classList.toggle('is-active', state.pointerParallax);
         document.getElementById('dbg-exploded').classList.toggle('is-active', state.exploded);
       }
 
       document.querySelectorAll('#debug-bar [data-intensity]').forEach((btn) => {
         btn.addEventListener('click', () => { state.intensity = btn.dataset.intensity; syncDebugUI(); });
       });
+      document.getElementById('dbg-pointer').addEventListener('click', () => {
+        state.pointerParallax = !state.pointerParallax;
+        if (!state.pointerParallax) { state.pointerX = 0; state.pointerY = 0; }
+        syncDebugUI();
+      });
       document.getElementById('dbg-exploded').addEventListener('click', () => {
         state.exploded = !state.exploded;
         syncDebugUI();
+      });
+      document.getElementById('dbg-copy-react').addEventListener('click', () => {
+        copyText(generateReactComponentCode(), '已复制 React + Tailwind 组件代码 (ParallaxHero.tsx)');
+      });
+      document.getElementById('dbg-copy-html').addEventListener('click', () => {
+        const sec = document.getElementById('parallax-hero').outerHTML;
+        copyText('<!-- Paste into your page with layers/L1..LN.png -->\n' + sec, '已复制纯净 Hero HTML 区块');
       });
       window.addEventListener('keydown', (e) => {
         if (e.shiftKey && (e.key === 'D' || e.key === 'd')) {
@@ -801,18 +1019,20 @@
           const tSec = (now - startTs) * 0.001;
           const preset = PRESETS[state.intensity] || PRESETS.medium;
           const heroH = Math.max(1, heroEl.offsetHeight);
+          const heroW = Math.max(1, heroEl.offsetWidth);
           const clampedScrollY = state.scrollParallax ? Math.min(heroH, Math.max(0, window.scrollY)) : 0;
+          const scrollP = clampedScrollY / heroH;
 
           const idleWeight = Math.min(1, Math.max(0, (now - state.lastPointerTime - 1500) / 2400));
-          const driftX = state.autoDrift ? Math.sin(tSec * 0.34) * 0.36 : 0;
-          const driftY = state.autoDrift ? Math.cos(tSec * 0.34) * 0.16 : 0;
+          const driftX = (state.autoDrift && state.pointerParallax) ? Math.sin(tSec * 0.34) * 0.34 : 0;
+          const driftY = (state.autoDrift && state.pointerParallax) ? Math.cos(tSec * 0.34) * 0.15 : 0;
 
-          const targetX = state.autoDrift
-            ? state.pointerX * (1 - idleWeight * 0.7) + driftX * (0.3 + idleWeight * 0.7)
-            : state.pointerX;
-          const targetY = state.autoDrift
-            ? state.pointerY * (1 - idleWeight * 0.7) + driftY * (0.3 + idleWeight * 0.7)
-            : state.pointerY;
+          const targetX = state.pointerParallax
+            ? (state.autoDrift ? state.pointerX * (1 - idleWeight * 0.7) + driftX * (0.3 + idleWeight * 0.7) : state.pointerX)
+            : 0;
+          const targetY = state.pointerParallax
+            ? (state.autoDrift ? state.pointerY * (1 - idleWeight * 0.7) + driftY * (0.3 + idleWeight * 0.7) : state.pointerY)
+            : 0;
 
           state.smoothX += (targetX - state.smoothX) * 0.055;
           state.smoothY += (targetY - state.smoothY) * 0.055;
@@ -824,31 +1044,56 @@
 
           const tiltY = state.smoothX * preset.tiltY;
           const tiltX = -state.smoothY * preset.tiltX;
-          const curScale = 1 * (1 - ep) + 0.72 * ep;
+          const curScale = 1 * (1 - ep) + 0.68 * ep;
           const curRotX = tiltX * (1 - ep) + 14 * ep;
           const curRotY = tiltY * (1 - ep) + -30 * ep;
           stage.style.transform =
             'scale(' + curScale.toFixed(4) + ') rotateX(' + curRotX.toFixed(3) + 'deg) rotateY(' + curRotY.toFixed(3) + 'deg)';
 
-          const breathe = state.autoDrift ? 1 + 0.01 * (1 - Math.cos(tSec * 0.48)) : 1;
+          const breathe = (state.autoDrift && state.pointerParallax) ? 1 + 0.008 * (1 - Math.cos(tSec * 0.45)) : 1;
           const mid = (renderItems.length - 1) * 0.5;
           const gap = Math.min(72, Math.max(44, 240 / Math.max(1, renderItems.length)));
+
+          // Optional independent L1 sky/atmosphere scroll grading (never tints L2..LN)
+          if (l1ImgEl && state.l1ScrollFilter) {
+            const f = state.l1ScrollFilter;
+            const baseBlur = (cfg.layers[0] && cfg.layers[0].blurPx) || 0;
+            const parts = [];
+            if (baseBlur > 0.05) parts.push('blur(' + baseBlur.toFixed(2) + 'px)');
+            if (scrollP > 0.005) {
+              if (f.hueDeg) parts.push('hue-rotate(' + (f.hueDeg * scrollP).toFixed(1) + 'deg)');
+              if (f.saturate != null && f.saturate !== 1) parts.push('saturate(' + (1 + (f.saturate - 1) * scrollP).toFixed(3) + ')');
+              if (f.brightness != null && f.brightness !== 1) parts.push('brightness(' + (1 + (f.brightness - 1) * scrollP).toFixed(3) + ')');
+              if (f.contrast != null && f.contrast !== 1) parts.push('contrast(' + (1 + (f.contrast - 1) * scrollP).toFixed(3) + ')');
+            }
+            l1ImgEl.style.filter = parts.length ? parts.join(' ') : 'none';
+          }
 
           renderItems.forEach((item, i) => {
             const m = item.meta.motion || {};
             const depth = item.meta.depth ?? 0.5;
-            const freq = (m.freq ?? 0.45) * Math.PI * 2;
+            const freq = (m.freq ?? 0.4) * Math.PI * 2;
             const phase = m.phase ?? 0;
 
             const bx = reducedMotion ? 0 : (m.bobX || 0) * Math.cos(tSec * freq + phase);
             const by = reducedMotion ? 0 : (m.bobY || 0) * Math.sin(tSec * freq + phase);
             const rot = reducedMotion ? 0 : (m.rotDeg || 0) * Math.sin(tSec * freq + phase);
 
+            // Parting doorway/pillar flank shift on scroll
+            const partRange = item.meta.partingRangePx ?? 140;
+            const partX = item.meta.parting === 'left'
+              ? -partRange * scrollP
+              : item.meta.parting === 'right'
+                ? partRange * scrollP
+                : 0;
+
             // Geometrically gap-free scroll parallax: foreground (depth=1) scrolls 1:1 with page,
             // while farther layers lag behind (+ty < scrollY), preventing both top & bottom gaps.
             const scrollYOffset = clampedScrollY * preset.scrollFactor * Math.max(0, 1 - depth);
-            const tx = (-state.smoothX * preset.shiftX * depth + bx) * (1 - ep);
-            const ty = (-state.smoothY * preset.shiftY * depth + by + scrollYOffset) * (1 - ep);
+            const riseOffset = item.kind === 'title' ? -(item.meta.riseOnScrollPx || 0) * scrollP : 0;
+
+            let tx = ((item.meta.lockX ? 0 : -state.smoothX * preset.shiftX * depth) + bx + partX) * (1 - ep);
+            let ty = ((item.meta.lockY ? 0 : -state.smoothY * preset.shiftY * depth) + by + scrollYOffset + riseOffset) * (1 - ep);
             const tz = ((i - mid) * gap) * ep;
 
             if (item.kind === 'title') {
@@ -857,6 +1102,16 @@
             } else {
               const normalScale = preset.overscan * (1 + (breathe - 1) * (0.4 + depth * 0.85));
               const layerScale = normalScale * (1 - ep) + 1.0 * ep;
+
+              if (ep < 0.05 && !item.meta.parting && Array.isArray(item.meta.edgeLock) && item.meta.edgeLock.length > 0) {
+                const marginX = heroW * Math.max(0, layerScale - 1) * 0.42;
+                const marginY = heroH * Math.max(0, layerScale - 1) * 0.42;
+                if (item.meta.edgeLock.includes('left')) tx = Math.min(marginX, tx);
+                if (item.meta.edgeLock.includes('right')) tx = Math.max(-marginX, tx);
+                if (item.meta.edgeLock.includes('top')) ty = Math.min(marginY, ty);
+                if (item.meta.edgeLock.includes('bottom')) ty = Math.max(-marginY, ty);
+              }
+
               const curRotZ = rot * (1 - ep);
               item.el.style.transform =
                 'translate3d(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px, ' + tz.toFixed(2) + 'px) ' +

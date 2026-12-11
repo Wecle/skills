@@ -27,6 +27,7 @@
           { "label": "柔和椭圆 / Gentle Orbit", "value": "orbit" },
           { "label": "水平滑轨 / Horizontal Pan", "value": "horizontal" },
           { "label": "呼吸推拉 / Dolly Breathe", "value": "breathe" },
+          { "label": "希区柯克变焦 / Dolly Zoom", "value": "dollyZoom" },
           { "label": "8 字缓游 / Figure-8", "value": "figure8" },
           { "label": "弧形摇移 / Pendulum Arc", "value": "arc" },
           { "label": "仅跟随鼠标 / Pointer Only", "value": "still" }

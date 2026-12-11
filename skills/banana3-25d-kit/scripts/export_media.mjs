@@ -4,12 +4,13 @@
  * Built with Node.js standard modules (fs, path, zlib, vm, child_process) + optional ffmpeg.
  *
  * Capabilities:
- *   1. --inline                 Inline local layers as Base64 data URIs directly into --html (default single-file HTML)
+ *   1. --inline [--webp]        Inline local layers as Base64 data URIs directly into --html (optional WebP compression)
  *   2. --mp4 <out.mp4>          Render seamless-loop 60fps H.264 MP4 live wallpaper (requires ffmpeg)
  *   3. --gif <out.gif>          Render seamless-loop GIF (uses ffmpeg 2-pass palettegen when available,
  *                               otherwise uses built-in pure-JS Median-Cut + LZW GIF89a encoder)
  *   4. --wallpaper-project      Write Wallpaper Engine project.json alongside index.html
  *   5. --zip <out.zip>          Package single-file HTML, Wallpaper Engine manifest, GIF & MP4 into one .zip
+ *   6. --write-manifest         Write shared layers.json compatible with banana3-layer-studio
  *
  * Usage examples:
  *   node export_media.mjs --html ./index.html --inline
@@ -18,6 +19,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import vm from 'node:vm';
@@ -33,24 +35,33 @@ const PRESETS = {
 
 function sampleTrajectory(type, theta) {
   const mode = type === 'still' ? 'horizontal' : (type || 'orbit');
+  if (mode === 'dollyZoom') {
+    // Alfred Hitchcock Vertigo pull: foreground locked, background smoothly zooms around focal point
+    return { x: Math.sin(theta) * 0.14, y: 0, dolly: 0, vertigo: 0.5 * (1 - Math.cos(theta)) };
+  }
   if (mode === 'horizontal') {
-    return { x: Math.sin(theta), y: 0, dolly: 0.005 * (1 - Math.cos(theta)) };
+    return { x: Math.sin(theta), y: 0, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
   }
   if (mode === 'breathe') {
-    return { x: Math.sin(theta) * 0.32, y: Math.cos(theta) * 0.16, dolly: 0.014 * (1 - Math.cos(theta)) };
+    return { x: Math.sin(theta) * 0.32, y: Math.cos(theta) * 0.16, dolly: 0.014 * (1 - Math.cos(theta)), vertigo: 0 };
   }
   if (mode === 'figure8') {
-    return { x: Math.sin(theta), y: Math.sin(2 * theta) * 0.36, dolly: 0.005 * (1 - Math.cos(theta)) };
+    return { x: Math.sin(theta), y: Math.sin(2 * theta) * 0.36, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
   }
   if (mode === 'arc') {
-    return { x: Math.sin(theta), y: (1 - Math.cos(2 * theta)) * 0.22 - 0.22, dolly: 0.005 * (1 - Math.cos(theta)) };
+    return { x: Math.sin(theta), y: (1 - Math.cos(2 * theta)) * 0.22 - 0.22, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
   }
   // Default: gentle elliptical orbit (single harmonic, calm & anti-nausea)
-  return { x: Math.sin(theta), y: Math.cos(theta) * 0.42, dolly: 0.006 * (1 - Math.cos(theta)) };
+  return { x: Math.sin(theta), y: Math.cos(theta) * 0.42, dolly: 0.006 * (1 - Math.cos(theta)), vertigo: 0 };
 }
 
 function hasFfmpeg() {
   const res = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+  return res.status === 0;
+}
+
+function hasCwebp() {
+  const res = spawnSync('cwebp', ['-version'], { stdio: 'ignore' });
   return res.status === 0;
 }
 
@@ -64,6 +75,9 @@ function parseArgs(argv) {
     else if (a === '--mp4' && argv[i + 1]) out.mp4 = argv[++i];
     else if (a === '--gif' && argv[i + 1]) out.gif = argv[++i];
     else if (a === '--inline') out.inline = true;
+    else if (a === '--webp') out.webp = true;
+    else if (a === '--webp-quality' && argv[i + 1]) out.webpQuality = Number(argv[++i]);
+    else if (a === '--write-manifest') out.writeManifest = true;
     else if (a === '--bundle-html' && argv[i + 1]) out.bundleHtml = argv[++i];
     else if (a === '--zip' && argv[i + 1]) out.zip = argv[++i];
     else if (a === '--wallpaper-project') out.wallpaperProject = true;
@@ -237,7 +251,8 @@ function decodePngRgba(buf) {
 
 function decodeImageRgba(filePath, allowFfmpeg) {
   let buf;
-  if (filePath.startsWith('data:')) {
+  const isDataUri = filePath.startsWith('data:');
+  if (isDataUri) {
     const b64 = filePath.split(',')[1] || '';
     buf = Buffer.from(b64, 'base64');
   } else {
@@ -246,21 +261,35 @@ function decodeImageRgba(filePath, allowFfmpeg) {
   const png = decodePngRgba(buf);
   if (png) return png;
 
-  if (!allowFfmpeg || filePath.startsWith('data:')) {
-    throw new Error(`Image is not an 8/16-bit non-interlaced PNG and ffmpeg decode unavailable: ${filePath}`);
+  if (!allowFfmpeg) {
+    throw new Error(`Image is not an 8/16-bit non-interlaced PNG and ffmpeg decode unavailable: ${isDataUri ? '[data URI]' : filePath}`);
   }
-  // Probe dimensions & decode via ffmpeg for JPEG/WebP/interlaced PNG
-  const probe = spawnSync('ffprobe', [
-    '-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', filePath,
-  ], { encoding: 'utf8' });
-  if (probe.status !== 0) throw new Error(`ffprobe failed on ${filePath}`);
-  const [w, h] = probe.stdout.trim().split('x').map(Number);
-  const dec = spawnSync('ffmpeg', [
-    '-v', 'error', '-i', filePath, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-',
-  ], { maxBuffer: w * h * 4 + 1024 * 1024 });
-  if (dec.status !== 0) throw new Error(`ffmpeg decode failed on ${filePath}`);
-  return { width: w, height: h, data: new Uint8Array(dec.stdout.buffer, dec.stdout.byteOffset, w * h * 4) };
+  // Probe dimensions & decode via ffmpeg for JPEG/WebP/interlaced PNG (including Base64 WebP/JPEG data URIs)
+  let tmpPath = null;
+  let targetPath = filePath;
+  try {
+    if (isDataUri) {
+      const ext = filePath.includes('image/webp') ? '.webp' : filePath.includes('image/jpeg') ? '.jpg' : '.img';
+      tmpPath = path.join(os.tmpdir(), `banana3_dec_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`);
+      fs.writeFileSync(tmpPath, buf);
+      targetPath = tmpPath;
+    }
+    const probe = spawnSync('ffprobe', [
+      '-v', 'error', '-select_streams', 'v:0',
+      '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', targetPath,
+    ], { encoding: 'utf8' });
+    if (probe.status !== 0) throw new Error(`ffprobe failed on ${isDataUri ? '[data URI]' : filePath}`);
+    const [w, h] = probe.stdout.trim().split('x').map(Number);
+    const dec = spawnSync('ffmpeg', [
+      '-v', 'error', '-i', targetPath, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-',
+    ], { maxBuffer: w * h * 4 + 2 * 1024 * 1024 });
+    if (dec.status !== 0) throw new Error(`ffmpeg decode failed on ${isDataUri ? '[data URI]' : filePath}`);
+    return { width: w, height: h, data: new Uint8Array(dec.stdout.buffer, dec.stdout.byteOffset, w * h * 4) };
+  } finally {
+    if (tmpPath && fs.existsSync(tmpPath)) {
+      try { fs.unlinkSync(tmpPath); } catch (_) {}
+    }
+  }
 }
 
 // =============================================================================
@@ -399,8 +428,8 @@ function createRenderer(cfg, baseDir, outW, outH, opts, allowFfmpeg) {
 
   const frameBuf = new Uint8Array(outW * outH * 3);
 
-  const cx = outW * 0.5;
-  const cy = outH * 0.5;
+  const cx = trajectory === 'dollyZoom' ? outW * (focal[0] / 100) : outW * 0.5;
+  const cy = trajectory === 'dollyZoom' ? outH * (focal[1] / 100) : outH * 0.5;
   const shiftXMax = outW * preset.shiftRelX * amplitude;
   const shiftYMax = outH * preset.shiftRelY * amplitude;
   const motionScale = (outW / 1280) * Math.min(1.5, Math.max(0.4, amplitude));
@@ -427,10 +456,23 @@ function createRenderer(cfg, baseDir, outW, outH, opts, allowFfmpeg) {
       const pivX = outW * (rp[0] / 100);
       const pivY = outH * (rp[1] / 100);
 
-      const tx = -traj.x * shiftXMax * depth + bx;
-      const ty = -traj.y * shiftYMax * depth + by;
-      const scale = baseOverscan * (1 + traj.dolly * amplitude * (0.45 + depth * 0.85));
+      let tx = (meta.lockX ? 0 : -traj.x * shiftXMax * depth) + bx;
+      let ty = (meta.lockY ? 0 : -traj.y * shiftYMax * depth) + by;
+      const vertigoMul = traj.vertigo > 0
+        ? (1 + Math.max(0, 1 - depth) * 0.26 * amplitude * traj.vertigo)
+        : (1 + traj.dolly * amplitude * (0.45 + depth * 0.85));
+      const scale = baseOverscan * vertigoMul;
       const invScale = 1 / scale;
+
+      // Asymmetric edge-lock clamping so cut foreground borders never drift inward into frame
+      if (Array.isArray(meta.edgeLock) && meta.edgeLock.length > 0) {
+        const marginX = outW * Math.max(0, scale - 1) * 0.42;
+        const marginY = outH * Math.max(0, scale - 1) * 0.42;
+        if (meta.edgeLock.includes('left')) tx = Math.min(marginX, tx);
+        if (meta.edgeLock.includes('right')) tx = Math.max(-marginX, tx);
+        if (meta.edgeLock.includes('top')) ty = Math.min(marginY, ty);
+        if (meta.edgeLock.includes('bottom')) ty = Math.max(-marginY, ty);
+      }
 
       const aPulse = m.alphaPulse || 0;
       const alphaMul = aPulse > 0 ? ((1 - aPulse) + aPulse * (0.5 + 0.5 * Math.sin(theta * Math.max(1, cycles) + phase))) : 1.0;
@@ -761,15 +803,59 @@ async function pipeFramesToFfmpeg(ffmpegArgs, totalFrames, renderFn) {
 }
 
 // =============================================================================
-// 7. Standalone Self-Contained HTML Bundler & Wallpaper Engine project.json
+// 7. Standalone Self-Contained HTML Bundler (+ Optional WebP) & Manifest
 // =============================================================================
-function bundleStandaloneHtml(htmlPath, baseDir, outPath) {
+function encodeWebpDataUri(fullPath, quality, allowFfmpeg) {
+  const q = Math.max(50, Math.min(100, quality || 90));
+  const rawBytes = fs.readFileSync(fullPath);
+  const tmpOut = path.join(os.tmpdir(), `banana3_webp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2)}.webp`);
+
+  try {
+    if (hasCwebp()) {
+      const res = spawnSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '100', fullPath, '-o', tmpOut], { stdio: 'ignore' });
+      if (res.status === 0 && fs.existsSync(tmpOut)) {
+        const outBuf = fs.readFileSync(tmpOut);
+        if (outBuf.length > 0 && outBuf.length < rawBytes.length) {
+          return { uri: `data:image/webp;base64,${outBuf.toString('base64')}`, codec: 'webp', bytes: outBuf.length };
+        }
+      }
+    }
+    if (allowFfmpeg) {
+      const res = spawnSync('ffmpeg', [
+        '-v', 'error', '-y', '-i', fullPath,
+        '-frames:v', '1', '-c:v', 'libwebp', '-quality', String(q), '-compression_level', '5',
+        tmpOut,
+      ], { stdio: 'ignore' });
+      if (res.status === 0 && fs.existsSync(tmpOut)) {
+        const outBuf = fs.readFileSync(tmpOut);
+        if (outBuf.length > 0 && outBuf.length < rawBytes.length) {
+          return { uri: `data:image/webp;base64,${outBuf.toString('base64')}`, codec: 'webp', bytes: outBuf.length };
+        }
+      }
+    }
+  } finally {
+    if (fs.existsSync(tmpOut)) {
+      try { fs.unlinkSync(tmpOut); } catch (_) {}
+    }
+  }
+  return null;
+}
+
+function bundleStandaloneHtml(htmlPath, baseDir, outPath, opts = {}) {
   let html = fs.readFileSync(htmlPath, 'utf8');
   const mimeMap = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+  let webpConverted = 0;
 
-  html = html.replace(/(src\s*:\s*["'])(\.[^"']+)(["'])/g, (match, pre, relPath, post) => {
+  html = html.replace(/((?:originalSrc|src)\s*:\s*["'])(\.[^"']+)(["'])/g, (match, pre, relPath, post) => {
     const fullPath = path.resolve(baseDir, relPath);
     if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) return match;
+    if (opts.webp) {
+      const encoded = encodeWebpDataUri(fullPath, opts.webpQuality || 90, opts.allowFfmpeg);
+      if (encoded) {
+        webpConverted++;
+        return `${pre}${encoded.uri}${post}`;
+      }
+    }
     const ext = path.extname(fullPath).toLowerCase();
     const mime = mimeMap[ext] || 'image/png';
     const b64 = fs.readFileSync(fullPath).toString('base64');
@@ -778,7 +864,30 @@ function bundleStandaloneHtml(htmlPath, baseDir, outPath) {
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html, 'utf8');
-  return outPath;
+  return { outPath, webpConverted };
+}
+
+function writeSharedLayersManifest(baseDir, cfg) {
+  const manifest = {
+    schema: 'banana3-layers/v1',
+    title: cfg.title || cfg.pageTitle || '2.5D Scene',
+    aspectRatio: cfg.aspectRatio || (16 / 9),
+    focalPoint: (cfg.theme && cfg.theme.focalPoint) || cfg.focalPoint || [50, 50],
+    original: cfg.originalSrc && !cfg.originalSrc.startsWith('data:') ? cfg.originalSrc : './original.png',
+    layers: (cfg.layers || []).map((l, idx) => ({
+      id: l.id || `L${idx + 1}`,
+      name: l.name || `Layer ${idx + 1}`,
+      file: l.src && !l.src.startsWith('data:') ? l.src : `./layers/${l.id || `L${idx + 1}`}.png`,
+      role: idx === 0 ? 'background' : 'object',
+      depth: l.depth ?? 0.5,
+      blurPx: l.blurPx || 0,
+      edgeLock: l.edgeLock || [],
+      motion: l.motion || null,
+    })),
+  };
+  const dest = path.join(baseDir, 'layers.json');
+  fs.writeFileSync(dest, JSON.stringify(manifest, null, 2), 'utf8');
+  return dest;
 }
 
 function writeWallpaperProjectJson(baseDir, cfg, previewRelPath, opts = {}) {
@@ -816,6 +925,7 @@ function writeWallpaperProjectJson(baseDir, cfg, previewRelPath, opts = {}) {
             { label: '柔和椭圆 / Gentle Orbit', value: 'orbit' },
             { label: '水平滑轨 / Horizontal Pan', value: 'horizontal' },
             { label: '呼吸推拉 / Dolly Breathe', value: 'breathe' },
+            { label: '希区柯克变焦 / Dolly Zoom', value: 'dollyZoom' },
             { label: '8 字缓游 / Figure-8', value: 'figure8' },
             { label: '弧形摇移 / Pendulum Arc', value: 'arc' },
             { label: '仅跟随鼠标 / Pointer Only', value: 'still' },
@@ -919,15 +1029,18 @@ function writeZipArchive(outPath, entries) {
 // =============================================================================
 async function main() {
   const args = parseArgs(process.argv);
-  if (args.help || (!args.inline && !args.mp4 && !args.gif && !args.bundleHtml && !args.wallpaperProject && !args.zip)) {
+  if (args.help || (!args.inline && !args.mp4 && !args.gif && !args.bundleHtml && !args.wallpaperProject && !args.zip && !args.writeManifest)) {
     console.log([
-      'Native Node.js 2.5D media exporter & packager (+ optional ffmpeg).',
+      'Native Node.js 2.5D media exporter & packager (+ optional ffmpeg/cwebp).',
       '',
       'Usage:',
-      '  node export_media.mjs --html <index.html> [--inline] [--mp4 out.mp4] [--gif out.gif] [--wallpaper-project] [--zip out.zip]',
+      '  node export_media.mjs --html <index.html> [--inline [--webp]] [--mp4 out.mp4] [--gif out.gif] [--wallpaper-project] [--zip out.zip]',
       '',
       'Options:',
       '  --inline             Inline local layer PNGs as Base64 data URIs directly into --html',
+      '  --webp               Convert inlined layers to lightweight RGBA WebP when cwebp/ffmpeg is available',
+      '  --webp-quality N     WebP quality 50..100 (default: 90)',
+      '  --write-manifest     Write shared layers.json manifest (compatible with banana3-layer-studio)',
       '  --size WxH           Target MP4 size (e.g. 1920x1080 or 1080x1920)',
       '  --fps N              MP4 frame rate (default: 60)',
       '  --duration S         MP4 loop duration in seconds (default: 10, calm seamless glide)',
@@ -935,7 +1048,7 @@ async function main() {
       '  --gif-fps N          GIF frame rate (default: 18)',
       '  --gif-duration S     GIF loop duration in seconds (default: 6)',
       '  --intensity TIER     Depth tier: low | medium | high',
-      '  --trajectory TYPE    Camera motion: orbit | horizontal | breathe | figure8 | arc',
+      '  --trajectory TYPE    Camera motion: orbit | horizontal | breathe | dollyZoom | figure8 | arc',
       '  --amplitude N        Motion amplitude multiplier (0.2 ~ 2.0, default: 1.0)',
       '  --speed N            Speed multiplier when duration is not explicitly set (0.25 ~ 2.0)',
       '  --crf N              H.264 CRF quality (default: 17)',
@@ -1048,12 +1161,21 @@ async function main() {
   if (args.inline || args.bundleHtml) {
     if (!htmlPath) throw new Error('--inline / --bundle-html requires --html <path/to/index.html>');
     const outHtml = args.bundleHtml ? path.resolve(args.bundleHtml) : htmlPath;
-    bundleStandaloneHtml(htmlPath, baseDir, outHtml);
+    const bundled = bundleStandaloneHtml(htmlPath, baseDir, outHtml, {
+      webp: Boolean(args.webp),
+      webpQuality: args.webpQuality || 90,
+      allowFfmpeg: ffmpegOk,
+    });
     report.outputs.html = {
       path: outHtml,
       inlined_base64: true,
+      webp_layers: bundled.webpConverted,
       mb: Number((fs.statSync(outHtml).size / 1024 / 1024).toFixed(2)),
     };
+  }
+
+  if (args.writeManifest) {
+    report.outputs.layers_manifest = writeSharedLayersManifest(baseDir, cfg);
   }
 
   // 4. Write Wallpaper Engine project.json

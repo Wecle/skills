@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg: #080a0f;
-      --surface: rgba(16, 20, 30, 0.78);
+      --surface: rgba(16, 20, 30, 0.8);
       --surface-border: rgba(255, 255, 255, 0.12);
       --text: #f3f6fc;
       --text-muted: rgba(235, 241, 255, 0.66);
@@ -92,14 +92,16 @@
       box-shadow: none;
     }
 
-    body.mode-exploded .stage {
+    body.mode-exploded .stage,
+    body.view-card .stage {
       overflow: visible;
       background: transparent;
       box-shadow: none;
       cursor: grab;
     }
 
-    body.mode-exploded .stage:active {
+    body.mode-exploded .stage:active,
+    body.view-card .stage:active {
       cursor: grabbing;
     }
 
@@ -109,7 +111,7 @@
       transform-style: preserve-3d;
       will-change: transform, opacity;
       pointer-events: none;
-      transition: opacity 0.35s ease, outline-color 0.4s ease, box-shadow 0.4s ease;
+      transition: opacity 0.3s ease, outline-color 0.35s ease, box-shadow 0.35s ease;
     }
 
     .layer.is-hidden {
@@ -127,6 +129,98 @@
       -webkit-user-drag: none;
     }
 
+    /* 3D Pop-Out Card Mode: L1 clipped cleanly inside rounded card; L2..LN float in front & pop outside frame */
+    body.view-card:not(.mode-exploded) .layer.is-card-base {
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow:
+        0 34px 90px rgba(0, 0, 0, 0.72),
+        0 0 0 1.5px rgba(255, 255, 255, 0.18);
+    }
+
+    body.view-card:not(.mode-exploded) .layer:not(.is-card-base) {
+      overflow: visible;
+      filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.32));
+    }
+
+    .card-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      mix-blend-mode: screen;
+      background: linear-gradient(
+        125deg,
+        transparent 24%,
+        rgba(255, 255, 255, 0.14) 44%,
+        rgba(125, 211, 252, 0.12) 50%,
+        rgba(255, 255, 255, 0.08) 56%,
+        transparent 74%
+      );
+      background-size: 220% 220%;
+      transition: opacity 0.35s ease;
+    }
+
+    body.view-card.card-sheen-on:not(.mode-exploded) .layer.is-card-base .card-sheen {
+      opacity: 1;
+    }
+
+    .card-inner-frame {
+      position: absolute;
+      inset: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 240, 210, 0.42);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      transform-style: preserve-3d;
+    }
+
+    body.view-card:not(.mode-exploded) .card-inner-frame {
+      opacity: 1;
+    }
+
+    /* Spatial Lockscreen Clock Layer (sandwiched behind foreground subjects) */
+    .lockscreen-clock {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: var(--clock-top, 10%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    body.view-lockscreen .lockscreen-clock {
+      opacity: 1;
+    }
+
+    .lockscreen-date {
+      font-size: clamp(13px, 1.8vw, 20px);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.28);
+      margin-bottom: 2px;
+    }
+
+    .lockscreen-time {
+      font-size: clamp(58px, min(14vw, 18svh), 156px);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--clock-color, rgba(255, 255, 255, 0.94));
+      text-shadow: 0 12px 36px rgba(0, 0, 0, 0.26);
+    }
+
+    /* 3D Exploded Layer Inspection */
     body.mode-exploded .layer {
       border-radius: 12px;
       outline: 1px solid rgba(125, 211, 252, 0.42);
@@ -167,8 +261,40 @@
     /* Chrome hidden completely in ?wallpaper=1 live wallpaper mode */
     body.mode-wallpaper .hud,
     body.mode-wallpaper .hud-unhide,
-    body.mode-wallpaper .motion-popover {
+    body.mode-wallpaper .settings-popover,
+    body.mode-wallpaper .exploded-bar {
       display: none !important;
+    }
+
+    /* Continuous 3D Spread Bar (visible only in 3D Exploded mode) */
+    .exploded-bar {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(14, 18, 28, 0.88);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      z-index: 91;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    body.mode-exploded:not(.hud-hidden) .exploded-bar {
+      display: flex;
+    }
+
+    .exploded-bar input[type="range"] {
+      width: 150px;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
 
     .hud {
@@ -198,7 +324,7 @@
       transform: translateX(-50%) translateY(16px);
     }
 
-    body.hud-hidden .motion-popover {
+    body.hud-hidden .settings-popover {
       display: none;
     }
 
@@ -273,26 +399,94 @@
       color: #bae6fd;
     }
 
-    /* Motion Tuning Popover */
-    .motion-popover {
+    /* Unified Settings Popover (Tab 1: Motion & View Modes | Tab 2: Live Layer Tuning & Save HTML) */
+    .settings-popover {
       position: fixed;
       bottom: 72px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(360px, calc(100vw - 24px));
-      padding: 16px 18px;
+      width: min(410px, calc(100vw - 24px));
+      max-height: calc(100svh - 110px);
+      overflow-y: auto;
+      padding: 14px 16px 16px;
       border-radius: 18px;
-      background: rgba(14, 18, 28, 0.92);
+      background: rgba(14, 18, 28, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 22px 64px rgba(0, 0, 0, 0.6);
       z-index: 92;
       display: none;
     }
 
-    .motion-popover.is-open {
+    .settings-popover.is-open {
       display: block;
+    }
+
+    .pop-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-bottom: 14px;
+    }
+
+    .pop-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .pop-tab.is-active {
+      background: rgba(125, 211, 252, 0.18);
+      color: #e0f2fe;
+    }
+
+    .pop-pane {
+      display: none;
+    }
+
+    .pop-pane.is-active {
+      display: block;
+    }
+
+    .seg-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .seg-pill {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .seg-pill.is-active {
+      background: rgba(125, 211, 252, 0.22);
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.32);
     }
 
     .ctrl-row {
@@ -334,12 +528,104 @@
       font-size: 13px;
     }
 
+    .ctrl-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .ctx-group {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: none;
+    }
+
+    .ctx-group.is-visible {
+      display: block;
+    }
+
+    /* Per-Layer Live Editor Rows */
+    .layer-editor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .le-row {
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .le-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .le-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .le-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover:not(:disabled) {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .le-sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .le-sliders .ctrl-label {
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+
     /* Modals (Layer QA & Exporter) */
     .modal-overlay {
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(7, 9, 14, 0.88);
+      background: rgba(7, 9, 14, 0.9);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       display: none;
@@ -356,7 +642,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       margin-bottom: 16px;
+      flex-wrap: wrap;
     }
 
     .modal-header h2 {
@@ -364,9 +652,15 @@
       font-weight: 600;
     }
 
+    .qa-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
     .qa-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
       align-items: start;
     }
@@ -376,13 +670,20 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 14px;
       overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .qa-card.is-dragover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.35);
     }
 
     .qa-card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
+      gap: 6px;
+      padding: 9px 12px;
       font-size: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
@@ -406,6 +707,7 @@
         linear-gradient(-45deg, transparent 75%, #212738 75%);
       background-size: 16px 16px;
       background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      overflow: hidden;
     }
 
     .qa-thumb img {
@@ -414,16 +716,56 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
+      pointer-events: none;
     }
 
     .qa-card.is-composite {
       border-color: rgba(250, 204, 21, 0.55);
+      grid-column: span 1;
+    }
+
+    .qa-mode-pills {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .qa-diff-overlay {
+      mix-blend-mode: difference;
+    }
+
+    .qa-split-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+    }
+
+    .qa-split-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split, 50%);
+      width: 2px;
+      background: #fde047;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+    }
+
+    .qa-footer {
+      padding: 8px 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
     }
 
     /* Export Dialog */
     .export-dialog {
       margin: auto;
-      width: min(500px, 100%);
+      width: min(520px, 100%);
       background: rgba(16, 20, 32, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 20px;
@@ -452,7 +794,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
 
     .export-btn {
@@ -526,7 +868,8 @@
         padding: 14px 12px 78px;
       }
       .export-grid,
-      .export-actions {
+      .export-actions,
+      .le-sliders {
         grid-template-columns: 1fr;
       }
     }
@@ -539,25 +882,82 @@
     </div>
   </main>
 
-  <div class="motion-popover" id="motion-popover" aria-label="Motion Settings">
-    <div class="ctrl-row">
-      <div class="ctrl-label"><span>运动轨迹</span><strong id="lbl-trajectory">柔和椭圆</strong></div>
-      <select class="ctrl-select" id="ctrl-trajectory">
-        <option value="orbit">柔和椭圆（推荐 · 防晕舒缓）</option>
-        <option value="horizontal">水平滑轨（左右轻移）</option>
-        <option value="breathe">呼吸推拉（纵深微缩）</option>
-        <option value="figure8">8 字缓游（电影轨迹）</option>
-        <option value="arc">弧形摇移（钟摆弧线）</option>
-        <option value="still">静止待机（仅跟随鼠标）</option>
-      </select>
+  <div class="exploded-bar" id="exploded-bar" aria-label="3D Layer Spread Control">
+    <span>3D 展开间距</span>
+    <input type="range" id="ctrl-spread" min="0" max="100" step="1" value="100" />
+    <strong id="lbl-spread" style="color:var(--text);min-width:34px;text-align:right">100%</strong>
+    <button class="mini-btn" id="btn-reset-orbit">重置视角</button>
+  </div>
+
+  <div class="settings-popover" id="settings-popover" aria-label="Preview Settings">
+    <div class="pop-tabs" role="tablist">
+      <button class="pop-tab is-active" data-pop-tab="motion" role="tab">运镜与视图</button>
+      <button class="pop-tab" data-pop-tab="layers" role="tab">图层微调与换层</button>
     </div>
-    <div class="ctrl-row">
-      <div class="ctrl-label"><span>晃动幅度</span><strong id="lbl-amplitude">100%</strong></div>
-      <input class="ctrl-range" id="ctrl-amplitude" type="range" min="20" max="200" step="5" value="100" />
+
+    <div class="pop-pane is-active" id="pane-motion">
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>视图模式</span><strong id="lbl-viewmode">标准视差</strong></div>
+        <div class="seg-pills" id="ctrl-viewmode">
+          <button class="seg-pill is-active" data-viewmode="standard">标准视差</button>
+          <button class="seg-pill" data-viewmode="card">3D 破框卡</button>
+          <button class="seg-pill" data-viewmode="lockscreen">景深锁屏</button>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>运动轨迹</span><strong id="lbl-trajectory">柔和椭圆</strong></div>
+        <select class="ctrl-select" id="ctrl-trajectory">
+          <option value="orbit">柔和椭圆（推荐 · 防晕舒缓）</option>
+          <option value="horizontal">水平滑轨（左右轻移）</option>
+          <option value="breathe">呼吸推拉（纵深微缩）</option>
+          <option value="dollyZoom">希区柯克变焦（电影推拉）</option>
+          <option value="figure8">8 字缓游（电影轨迹）</option>
+          <option value="arc">弧形摇移（钟摆弧线）</option>
+          <option value="still">静止待机（仅跟随鼠标）</option>
+        </select>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>晃动幅度</span><strong id="lbl-amplitude">100%</strong></div>
+        <input class="ctrl-range" id="ctrl-amplitude" type="range" min="20" max="200" step="5" value="100" />
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>运镜速度</span><strong id="lbl-speed">1.00×</strong></div>
+        <input class="ctrl-range" id="ctrl-speed" type="range" min="0.25" max="2.0" step="0.05" value="1.0" />
+      </div>
+
+      <!-- Contextual Options: 3D Pop-Out Card -->
+      <div class="ctx-group" id="ctx-card">
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>破框悬浮高度</span><strong id="lbl-cardpop">100%</strong></div>
+          <input class="ctrl-range" id="ctrl-cardpop" type="range" min="40" max="170" step="5" value="100" />
+        </div>
+        <div class="ctrl-row">
+          <label class="ctrl-check">
+            <input type="checkbox" id="ctrl-cardsheen" checked />
+            <span>仅底卡表面光泽（不遮挡前景主体）</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Contextual Options: Spatial Lockscreen Clock -->
+      <div class="ctx-group" id="ctx-lockscreen">
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>时钟夹层位置</span></div>
+          <select class="ctrl-select" id="ctrl-clock-after"></select>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>时钟纵向位置</span><strong id="lbl-clocktop">10%</strong></div>
+          <input class="ctrl-range" id="ctrl-clocktop" type="range" min="4" max="34" step="1" value="10" />
+        </div>
+      </div>
     </div>
-    <div class="ctrl-row">
-      <div class="ctrl-label"><span>运镜速度</span><strong id="lbl-speed">1.0×</strong></div>
-      <input class="ctrl-range" id="ctrl-speed" type="range" min="0.25" max="2.0" step="0.05" value="1.0" />
+
+    <div class="pop-pane" id="pane-layers">
+      <div class="layer-editor-list" id="layer-editor-list"></div>
+      <button class="export-btn is-primary" style="width:100%" id="btn-save-html">保存当前配置为新单文件 HTML</button>
     </div>
   </div>
 
@@ -569,7 +969,7 @@
     </div>
     <div class="hud-sep"></div>
     <button class="hud-btn" id="btn-drift">自动运镜</button>
-    <button class="hud-btn" id="btn-motion">运镜设置</button>
+    <button class="hud-btn" id="btn-settings">设置</button>
     <button class="hud-btn" id="btn-exploded">3D 拆层</button>
     <button class="hud-btn" id="btn-qa">图层检查</button>
     <button class="hud-btn" id="btn-fill">铺满视口</button>
@@ -580,11 +980,17 @@
 
   <button class="hud-unhide" id="btn-unhide">显示控制栏 (H)</button>
 
+  <input type="file" id="hidden-file-input" accept="image/png,image/webp,image/jpeg" style="display:none" />
+
   <section class="modal-overlay" id="qa-overlay" aria-label="RGBA Layer Inspector">
     <div class="modal-header">
-      <h2>RGBA 分层验收 &amp; 图层开关</h2>
-      <button class="hud-btn is-active" id="btn-qa-close">关闭 (Esc)</button>
+      <h2>RGBA 分层验收 &amp; 原图对齐校验</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="hud-btn" id="btn-qa-load-orig">载入原图对比</button>
+        <button class="hud-btn is-active" id="btn-qa-close">关闭 (Esc)</button>
+      </div>
     </div>
+    <p class="qa-hint">支持直接将本地透明 PNG 拖拽到任意图层卡片上即时替换；合成卡片支持切换「回叠 / 卷帘对比 / 差异校验 (Difference)」。</p>
     <div class="qa-grid" id="qa-grid"></div>
   </section>
 
@@ -614,14 +1020,21 @@
           </select>
         </div>
       </div>
+      <div class="ctrl-row" style="margin-top:8px">
+        <label class="ctrl-check">
+          <input type="checkbox" id="exp-include-clock" />
+          <span>导出画面包含「景深锁屏时钟」夹层</span>
+        </label>
+      </div>
       <div class="export-actions">
         <button class="export-btn" id="btn-run-video">导出循环视频 (MP4/WebM)</button>
         <button class="export-btn" id="btn-run-gif">导出无缝 GIF</button>
         <button class="export-btn" id="btn-run-we">导出 Wallpaper Engine 包 (.zip)</button>
+        <button class="export-btn" id="btn-run-html">导出当前配置单文件 HTML</button>
         <button class="export-btn is-primary" id="btn-run-all">一键导出全套压缩包 (.zip · 含以上全部)</button>
       </div>
       <div class="export-progress" id="exp-progress"><div class="export-progress-fill" id="exp-progress-fill"></div></div>
-      <p class="export-status" id="exp-status">所有导出都会自动应用当前「景深档位 / 运动轨迹 / 晃动幅度 / 运镜速度」配置。</p>
+      <p class="export-status" id="exp-status">所有导出都会自动应用当前「景深档位 / 运动轨迹 / 晃动幅度 / 运镜速度 / 图层深度」配置。</p>
     </div>
   </section>
 
@@ -631,15 +1044,24 @@
     window.SCENE_CONFIG = {
       title: "2.5D Parallax Preview",
       aspectRatio: 16 / 9,           // Match original artwork ratio (e.g., 16/9, 3/2, 3/4, 9/16)
-      focalPoint: [50, 50],          // [x%, y%] focal anchor for Fill / Wallpaper / Video crop
+      focalPoint: [50, 50],          // [x%, y%] focal anchor for Fill / Dolly Zoom / Video crop
       accentColor: "#7dd3fc",
+      originalSrc: "",               // Optional path/data URI for Difference alignment QA
+      viewMode: "standard",          // "standard" | "card" | "lockscreen"
       intensity: "medium",           // "low" | "medium" | "high"
-      trajectory: "orbit",           // "orbit" | "horizontal" | "breathe" | "figure8" | "arc" | "still"
+      trajectory: "orbit",           // "orbit" | "horizontal" | "breathe" | "dollyZoom" | "figure8" | "arc" | "still"
       amplitude: 1.0,                // 0.2 ~ 2.0 (1.0 = calm anti-nausea baseline)
       speed: 1.0,                    // 0.25 ~ 2.0 (1.0 = ~14s smooth cycle)
       autoDrift: true,
       fillViewport: false,
       wallpaperMode: false,          // true or ?wallpaper=1 hides all UI for Live Wallpaper engines
+      cardPop: 1.0,                  // 3D Pop-Out Card elevation multiplier (0.4 ~ 1.7)
+      cardSheen: true,               // Restrained surface sheen strictly on L1 card face
+      lockscreen: {
+        insertAfterIndex: 0,         // Insert spatial clock after L1 (behind L2..LN foreground subjects)
+        topPct: 10,                  // Vertical position from top (%)
+        color: "rgba(255, 255, 255, 0.94)"
+      },
       // Ordered back-to-front (painter's order).
       layers: [
         {
@@ -691,49 +1113,71 @@
         orbit: '柔和椭圆',
         horizontal: '水平滑轨',
         breathe: '呼吸推拉',
+        dollyZoom: '希区柯克变焦',
         figure8: '8 字缓游',
         arc: '弧形摇移',
         still: '静止待机'
       };
 
+      const VIEWMODE_NAMES = {
+        standard: '标准视差',
+        card: '3D 破框卡',
+        lockscreen: '景深锁屏'
+      };
+
       // Strictly periodic camera trajectories for theta in [0, 2*PI)
       function sampleTrajectory(type, theta, forExport) {
         const mode = (forExport && type === 'still') ? 'horizontal' : type;
-        if (mode === 'still') return { x: 0, y: 0, dolly: 0 };
+        if (mode === 'still') return { x: 0, y: 0, dolly: 0, vertigo: 0 };
+        if (mode === 'dollyZoom') {
+          return { x: Math.sin(theta) * 0.14, y: 0, dolly: 0, vertigo: 0.5 * (1 - Math.cos(theta)) };
+        }
         if (mode === 'horizontal') {
-          return { x: Math.sin(theta), y: 0, dolly: 0.005 * (1 - Math.cos(theta)) };
+          return { x: Math.sin(theta), y: 0, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
         }
         if (mode === 'breathe') {
-          return { x: Math.sin(theta) * 0.32, y: Math.cos(theta) * 0.16, dolly: 0.014 * (1 - Math.cos(theta)) };
+          return { x: Math.sin(theta) * 0.32, y: Math.cos(theta) * 0.16, dolly: 0.014 * (1 - Math.cos(theta)), vertigo: 0 };
         }
         if (mode === 'figure8') {
-          return { x: Math.sin(theta), y: Math.sin(2 * theta) * 0.36, dolly: 0.005 * (1 - Math.cos(theta)) };
+          return { x: Math.sin(theta), y: Math.sin(2 * theta) * 0.36, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
         }
         if (mode === 'arc') {
-          return { x: Math.sin(theta), y: (1 - Math.cos(2 * theta)) * 0.22 - 0.22, dolly: 0.005 * (1 - Math.cos(theta)) };
+          return { x: Math.sin(theta), y: (1 - Math.cos(2 * theta)) * 0.22 - 0.22, dolly: 0.005 * (1 - Math.cos(theta)), vertigo: 0 };
         }
-        // Default: gentle elliptical orbit (single harmonic, smooth & anti-nausea)
-        return { x: Math.sin(theta), y: Math.cos(theta) * 0.42, dolly: 0.006 * (1 - Math.cos(theta)) };
+        return { x: Math.sin(theta), y: Math.cos(theta) * 0.42, dolly: 0.006 * (1 - Math.cos(theta)), vertigo: 0 };
       }
 
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const lockCfg = cfg.lockscreen || {};
       const state = {
+        viewMode: urlParams.get('view') || cfg.viewMode || 'standard',
         intensity: cfg.intensity || 'medium',
         trajectory: cfg.trajectory || 'orbit',
         amplitude: typeof cfg.amplitude === 'number' ? cfg.amplitude : 1.0,
         speed: typeof cfg.speed === 'number' ? cfg.speed : 1.0,
         autoDrift: reducedMotion ? false : cfg.autoDrift !== false,
         exploded: false,
+        spreadFactor: 1.0,
         fillViewport: isWallpaper || Boolean(cfg.fillViewport),
+        cardPop: typeof cfg.cardPop === 'number' ? cfg.cardPop : 1.0,
+        cardSheen: cfg.cardSheen !== false,
+        clockAfterIdx: Math.max(0, Math.min(Math.max(0, cfg.layers.length - 2), lockCfg.insertAfterIndex ?? 0)),
+        clockTopPct: typeof lockCfg.topPct === 'number' ? lockCfg.topPct : 10,
+        clockColor: lockCfg.color || 'rgba(255, 255, 255, 0.94)',
+        originalSrc: cfg.originalSrc || '',
+        qaMode: 'composite', // 'composite' | 'split' | 'diff'
+        qaSplitPct: 50,
         pointerX: 0,
         pointerY: 0,
         smoothX: 0,
         smoothY: 0,
         lastPointerTime: 0,
-        orbitY: -32,
-        orbitX: 15,
-        smoothOrbitY: -32,
-        smoothOrbitX: 15,
+        orbitY: -30,
+        orbitX: 14,
+        smoothOrbitY: -30,
+        smoothOrbitX: 14,
+        cardOrbitY: 0,
+        cardOrbitX: 0,
         explodedProgress: 0,
         dragging: false,
         dragStartX: 0,
@@ -742,9 +1186,7 @@
         visible: cfg.layers.map(() => true)
       };
 
-      if (isWallpaper) {
-        document.body.classList.add('mode-wallpaper');
-      }
+      if (isWallpaper) document.body.classList.add('mode-wallpaper');
 
       const root = document.documentElement.style;
       root.setProperty('--aspect', String(cfg.aspectRatio || 16 / 9));
@@ -753,42 +1195,260 @@
         root.setProperty('--focal-x', cfg.focalPoint[0] + '%');
         root.setProperty('--focal-y', cfg.focalPoint[1] + '%');
       }
+      root.setProperty('--clock-top', state.clockTopPct + '%');
+      root.setProperty('--clock-color', state.clockColor);
       document.title = cfg.title || '2.5D Parallax Preview';
 
       const stage = document.getElementById('stage');
       const qaOverlay = document.getElementById('qa-overlay');
       const qaGrid = document.getElementById('qa-grid');
       const exportOverlay = document.getElementById('export-overlay');
-      const motionPopover = document.getElementById('motion-popover');
+      const settingsPopover = document.getElementById('settings-popover');
+      const layerEditorList = document.getElementById('layer-editor-list');
+      const fileInput = document.getElementById('hidden-file-input');
 
-      // Build Layer DOM nodes
-      const layerEls = cfg.layers.map((layer, idx) => {
-        const el = document.createElement('div');
-        el.className = 'layer';
-        el.style.zIndex = String(10 + idx);
+      let layerEls = [];
+      let cardInnerFrameEl = null;
+      let cardSheenEl = null;
+      let clockEl = null;
+      let clockDateEl = null;
+      let clockTimeEl = null;
 
-        const img = document.createElement('img');
-        img.src = layer.src;
-        img.alt = layer.name || layer.id;
-        img.decoding = 'async';
-        if (layer.blurPx && layer.blurPx > 0) {
-          img.style.filter = 'blur(' + layer.blurPx + 'px)';
+      function formatClockStrings() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        const dateStr = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + days[now.getDay()];
+        return { dateStr, timeStr: hh + ':' + mm };
+      }
+
+      function updateClockDisplay() {
+        if (!clockDateEl || !clockTimeEl) return;
+        const { dateStr, timeStr } = formatClockStrings();
+        clockDateEl.textContent = dateStr;
+        clockTimeEl.textContent = timeStr;
+      }
+
+      // Build / Rebuild Stage DOM (called at startup and whenever layer order changes)
+      function rebuildStage() {
+        stage.innerHTML = '';
+        layerEls = [];
+        cardInnerFrameEl = null;
+        cardSheenEl = null;
+
+        const focal = Array.isArray(cfg.focalPoint) ? cfg.focalPoint : [50, 50];
+
+        // Spatial Lockscreen Clock node (placed at dynamic z-index between layers)
+        clockEl = document.createElement('div');
+        clockEl.className = 'lockscreen-clock';
+        clockDateEl = document.createElement('div');
+        clockDateEl.className = 'lockscreen-date';
+        clockTimeEl = document.createElement('div');
+        clockTimeEl.className = 'lockscreen-time';
+        clockEl.appendChild(clockDateEl);
+        clockEl.appendChild(clockTimeEl);
+        updateClockDisplay();
+
+        // Card hairline inner frame (sits right in front of L1 in 3D Card mode)
+        cardInnerFrameEl = document.createElement('div');
+        cardInnerFrameEl.className = 'card-inner-frame';
+
+        let zOrder = 10;
+        cfg.layers.forEach((layer, idx) => {
+          const el = document.createElement('div');
+          el.className = 'layer' + (idx === 0 ? ' is-card-base' : '');
+          if (!state.visible[idx]) el.classList.add('is-hidden');
+          el.style.zIndex = String(zOrder++);
+
+          const img = document.createElement('img');
+          img.src = layer.src;
+          img.alt = layer.name || layer.id;
+          // Omit decoding="async" to eliminate initial-paint decode flicker
+          if (layer.blurPx && layer.blurPx > 0) {
+            img.style.filter = 'blur(' + layer.blurPx + 'px)';
+          }
+          if (layer.motion && Array.isArray(layer.motion.rotPivot)) {
+            img.style.transformOrigin = layer.motion.rotPivot[0] + '% ' + layer.motion.rotPivot[1] + '%';
+          } else {
+            img.style.transformOrigin = focal[0] + '% ' + focal[1] + '%';
+          }
+
+          const tag = document.createElement('span');
+          tag.className = 'layer-tag';
+          tag.textContent = layer.id + ' · ' + (layer.name || '') + ' (d=' + Number(layer.depth ?? 0.5).toFixed(2) + ')';
+
+          el.appendChild(img);
+          if (idx === 0) {
+            cardSheenEl = document.createElement('div');
+            cardSheenEl.className = 'card-sheen';
+            el.appendChild(cardSheenEl);
+          }
+          el.appendChild(tag);
+          stage.appendChild(el);
+          layerEls.push({ el, img, tag, meta: layer });
+
+          if (idx === 0) {
+            cardInnerFrameEl.style.zIndex = String(zOrder++);
+            stage.appendChild(cardInnerFrameEl);
+          }
+          if (idx === state.clockAfterIdx) {
+            clockEl.style.zIndex = String(zOrder++);
+            stage.appendChild(clockEl);
+          }
+        });
+
+        if (!clockEl.parentNode) {
+          clockEl.style.zIndex = String(zOrder++);
+          stage.appendChild(clockEl);
         }
-        if (layer.motion && Array.isArray(layer.motion.rotPivot)) {
-          img.style.transformOrigin = layer.motion.rotPivot[0] + '% ' + layer.motion.rotPivot[1] + '%';
-        }
 
-        const tag = document.createElement('span');
-        tag.className = 'layer-tag';
-        tag.textContent = layer.id + ' · ' + (layer.name || '') + ' (d=' + layer.depth + ')';
+        populateClockAfterSelect();
+        buildLayerEditor();
+        buildQaGrid();
+      }
 
-        el.appendChild(img);
-        el.appendChild(tag);
-        stage.appendChild(el);
-        return { el, img, meta: layer };
+      function populateClockAfterSelect() {
+        const sel = document.getElementById('ctrl-clock-after');
+        sel.innerHTML = '';
+        cfg.layers.forEach((l, idx) => {
+          if (idx >= cfg.layers.length - 1 && cfg.layers.length > 1) return;
+          const next = cfg.layers[idx + 1];
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = next
+            ? ('夹在 ' + l.id + ' 与 ' + next.id + '（' + (next.name || '前景') + '）之间')
+            : ('置于 ' + l.id + ' 之上');
+          if (idx === state.clockAfterIdx) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      // Helper to read local uploaded PNG as data URI
+      let pendingReplaceHandler = null;
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (!file || !pendingReplaceHandler) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') pendingReplaceHandler(reader.result, file.name);
+        };
+        reader.readAsDataURL(file);
       });
 
-      // Build Layer QA Grid
+      function pickImageFile(onDataUri) {
+        pendingReplaceHandler = onDataUri;
+        fileInput.click();
+      }
+
+      function handleDropImage(file, onDataUri) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') onDataUri(reader.result, file.name);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function replaceLayerSource(idx, dataUri) {
+        cfg.layers[idx].src = dataUri;
+        if (layerEls[idx]) layerEls[idx].img.src = dataUri;
+        buildQaGrid();
+      }
+
+      function moveLayer(idx, delta) {
+        const target = idx + delta;
+        if (target < 0 || target >= cfg.layers.length) return;
+        const tmpL = cfg.layers[idx];
+        cfg.layers[idx] = cfg.layers[target];
+        cfg.layers[target] = tmpL;
+        const tmpV = state.visible[idx];
+        state.visible[idx] = state.visible[target];
+        state.visible[target] = tmpV;
+        rebuildStage();
+      }
+
+      // Build Tab 2: Live Per-Layer Depth / Blur / Order / Replace Controls
+      function buildLayerEditor() {
+        layerEditorList.innerHTML = '';
+        cfg.layers.forEach((layer, idx) => {
+          const row = document.createElement('div');
+          row.className = 'le-row';
+          const depthVal = Number(layer.depth ?? 0.5);
+          const blurVal = Number(layer.blurPx ?? 0);
+          row.innerHTML =
+            '<div class="le-head">' +
+              '<label class="le-title">' +
+                '<input type="checkbox" data-le-vis="' + idx + '" ' + (state.visible[idx] ? 'checked' : '') + ' />' +
+                '<span>' + layer.id + ' · ' + (layer.name || '') + '</span>' +
+              '</label>' +
+              '<div class="le-actions">' +
+                '<button class="mini-btn" data-le-up="' + idx + '" ' + (idx === 0 ? 'disabled' : '') + ' title="下移一层">↑</button>' +
+                '<button class="mini-btn" data-le-down="' + idx + '" ' + (idx === cfg.layers.length - 1 ? 'disabled' : '') + ' title="上移一层">↓</button>' +
+                '<button class="mini-btn" data-le-replace="' + idx + '">换图</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="le-sliders">' +
+              '<div>' +
+                '<div class="ctrl-label"><span>景深 depth</span><strong data-le-dval="' + idx + '">' + depthVal.toFixed(2) + '</strong></div>' +
+                '<input class="ctrl-range" type="range" min="0" max="1.2" step="0.02" value="' + depthVal + '" data-le-depth="' + idx + '" />' +
+              '</div>' +
+              '<div>' +
+                '<div class="ctrl-label"><span>柔焦 blur</span><strong data-le-bval="' + idx + '">' + blurVal.toFixed(1) + 'px</strong></div>' +
+                '<input class="ctrl-range" type="range" min="0" max="4" step="0.1" value="' + blurVal + '" data-le-blur="' + idx + '" />' +
+              '</div>' +
+            '</div>';
+          layerEditorList.appendChild(row);
+        });
+
+        layerEditorList.querySelectorAll('[data-le-vis]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const idx = Number(e.target.dataset.leVis);
+            state.visible[idx] = e.target.checked;
+            layerEls[idx].el.classList.toggle('is-hidden', !state.visible[idx]);
+            buildQaGrid();
+          });
+        });
+        layerEditorList.querySelectorAll('[data-le-depth]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.leDepth);
+            const v = Number(e.target.value);
+            cfg.layers[idx].depth = v;
+            const lbl = layerEditorList.querySelector('[data-le-dval="' + idx + '"]');
+            if (lbl) lbl.textContent = v.toFixed(2);
+            if (layerEls[idx]) {
+              layerEls[idx].tag.textContent = cfg.layers[idx].id + ' · ' + (cfg.layers[idx].name || '') + ' (d=' + v.toFixed(2) + ')';
+            }
+          });
+        });
+        layerEditorList.querySelectorAll('[data-le-blur]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.leBlur);
+            const v = Number(e.target.value);
+            cfg.layers[idx].blurPx = v;
+            const lbl = layerEditorList.querySelector('[data-le-bval="' + idx + '"]');
+            if (lbl) lbl.textContent = v.toFixed(1) + 'px';
+            if (layerEls[idx]) {
+              layerEls[idx].img.style.filter = v > 0 ? ('blur(' + v + 'px)') : 'none';
+            }
+          });
+        });
+        layerEditorList.querySelectorAll('[data-le-up]').forEach((btn) => {
+          btn.addEventListener('click', () => moveLayer(Number(btn.dataset.leUp), -1));
+        });
+        layerEditorList.querySelectorAll('[data-le-down]').forEach((btn) => {
+          btn.addEventListener('click', () => moveLayer(Number(btn.dataset.leDown), 1));
+        });
+        layerEditorList.querySelectorAll('[data-le-replace]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.leReplace);
+            pickImageFile((uri) => replaceLayerSource(idx, uri));
+          });
+        });
+      }
+
+      // Build Layer QA Grid (with Drag-and-Drop Layer Swap + Original Split / Difference QA)
       function buildQaGrid() {
         qaGrid.innerHTML = '';
         cfg.layers.forEach((layer, idx) => {
@@ -798,20 +1458,76 @@
             '<div class="qa-card-head">' +
               '<label><input type="checkbox" ' + (state.visible[idx] ? 'checked' : '') + ' data-layer-toggle="' + idx + '" />' +
               '<strong>' + layer.id + '</strong> · ' + (layer.name || '') + '</label>' +
-              '<span style="color:var(--text-muted)">depth ' + layer.depth + '</span>' +
+              '<div style="display:flex;align-items:center;gap:6px">' +
+                '<span style="color:var(--text-muted)">d=' + Number(layer.depth ?? 0.5).toFixed(2) + '</span>' +
+                '<button class="mini-btn" data-qa-replace="' + idx + '">替换</button>' +
+              '</div>' +
             '</div>' +
             '<div class="qa-thumb"><img src="' + layer.src + '" alt="' + layer.id + '" /></div>';
+
+          card.addEventListener('dragover', (e) => { e.preventDefault(); card.classList.add('is-dragover'); });
+          card.addEventListener('dragleave', () => card.classList.remove('is-dragover'));
+          card.addEventListener('drop', (e) => {
+            e.preventDefault();
+            card.classList.remove('is-dragover');
+            const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            handleDropImage(f, (uri) => replaceLayerSource(idx, uri));
+          });
           qaGrid.appendChild(card);
         });
 
+        // Composite & Original Difference Alignment Card
         const compCard = document.createElement('div');
         compCard.className = 'qa-card is-composite';
         const imgsHtml = cfg.layers
           .map((l, i) => '<img src="' + l.src + '" style="opacity:' + (state.visible[i] ? 1 : 0) + '" alt="" />')
           .join('');
+        const hasOrig = Boolean(state.originalSrc);
+
+        let thumbInner = imgsHtml;
+        if (hasOrig && state.qaMode === 'diff') {
+          thumbInner = imgsHtml + '<img class="qa-diff-overlay" src="' + state.originalSrc + '" alt="Original Diff" />';
+        } else if (hasOrig && state.qaMode === 'split') {
+          thumbInner =
+            imgsHtml +
+            '<div class="qa-split-wrap" id="qa-split-wrap" style="--split:' + state.qaSplitPct + '%">' +
+              '<img src="' + state.originalSrc + '" alt="Original" />' +
+            '</div>' +
+            '<div class="qa-split-bar" id="qa-split-bar" style="--split:' + state.qaSplitPct + '%"></div>';
+        }
+
         compCard.innerHTML =
-          '<div class="qa-card-head"><strong>回叠合成验收 (Re-Composited)</strong><span style="color:#fde047">QA</span></div>' +
-          '<div class="qa-thumb">' + imgsHtml + '</div>';
+          '<div class="qa-card-head">' +
+            '<strong>对齐验收</strong>' +
+            '<div class="qa-mode-pills">' +
+              '<button class="mini-btn' + (state.qaMode === 'composite' ? ' is-active' : '') + '" data-qamode="composite">回叠</button>' +
+              '<button class="mini-btn' + (state.qaMode === 'split' ? ' is-active' : '') + '" data-qamode="split">卷帘</button>' +
+              '<button class="mini-btn' + (state.qaMode === 'diff' ? ' is-active' : '') + '" data-qamode="diff">差异</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="qa-thumb">' + thumbInner + '</div>' +
+          '<div class="qa-footer" id="qa-comp-footer">' +
+            (hasOrig
+              ? (state.qaMode === 'split'
+                ? '<span>左原图 / 右回叠</span><input type="range" id="qa-split-range" min="0" max="100" value="' + state.qaSplitPct + '" style="width:110px;accent-color:var(--accent)" />'
+                : (state.qaMode === 'diff'
+                  ? '<span>全黑 = 像素严丝合缝，亮边 = 偏移/漏影</span>'
+                  : '<span>已载入原图，可切「卷帘 / 差异」核验</span>'))
+              : '<span>拖入原图或点右上角「载入原图对比」以启用差异校验</span>') +
+          '</div>';
+
+        compCard.addEventListener('dragover', (e) => { e.preventDefault(); compCard.classList.add('is-dragover'); });
+        compCard.addEventListener('dragleave', () => compCard.classList.remove('is-dragover'));
+        compCard.addEventListener('drop', (e) => {
+          e.preventDefault();
+          compCard.classList.remove('is-dragover');
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          handleDropImage(f, (uri) => {
+            state.originalSrc = uri;
+            state.qaMode = 'diff';
+            buildQaGrid();
+          });
+        });
         qaGrid.appendChild(compCard);
 
         qaGrid.querySelectorAll('[data-layer-toggle]').forEach((input) => {
@@ -819,11 +1535,53 @@
             const idx = Number(e.target.dataset.layerToggle);
             state.visible[idx] = e.target.checked;
             layerEls[idx].el.classList.toggle('is-hidden', !state.visible[idx]);
+            buildLayerEditor();
             buildQaGrid();
           });
         });
+        qaGrid.querySelectorAll('[data-qa-replace]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.qaReplace);
+            pickImageFile((uri) => replaceLayerSource(idx, uri));
+          });
+        });
+        qaGrid.querySelectorAll('[data-qamode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.qamode;
+            if ((mode === 'split' || mode === 'diff') && !state.originalSrc) {
+              pickImageFile((uri) => {
+                state.originalSrc = uri;
+                state.qaMode = mode;
+                buildQaGrid();
+              });
+              return;
+            }
+            state.qaMode = mode;
+            buildQaGrid();
+          });
+        });
+        const splitRange = document.getElementById('qa-split-range');
+        if (splitRange) {
+          splitRange.addEventListener('input', () => {
+            state.qaSplitPct = Number(splitRange.value);
+            const sw = document.getElementById('qa-split-wrap');
+            const sb = document.getElementById('qa-split-bar');
+            if (sw) sw.style.setProperty('--split', state.qaSplitPct + '%');
+            if (sb) sb.style.setProperty('--split', state.qaSplitPct + '%');
+          });
+        }
       }
-      buildQaGrid();
+
+      document.getElementById('btn-qa-load-orig').addEventListener('click', () => {
+        pickImageFile((uri) => {
+          state.originalSrc = uri;
+          state.qaMode = 'diff';
+          buildQaGrid();
+        });
+      });
+
+      rebuildStage();
+      setInterval(updateClockDisplay, 10000);
 
       // Wallpaper Engine Property Listener Integration
       window.wallpaperPropertyListener = {
@@ -833,19 +1591,25 @@
           if (props.amplitude != null && props.amplitude.value != null) state.amplitude = Number(props.amplitude.value) / 100;
           if (props.speed != null && props.speed.value != null) state.speed = Number(props.speed.value) / 100;
           if (props.autodrift != null) state.autoDrift = Boolean(props.autodrift.value);
+          if (props.viewmode && props.viewmode.value) state.viewMode = props.viewmode.value;
           syncUI();
         }
       };
 
-      // Pointer & Orbit Events
+      // Pointer & Orbit Events (supports dragging in both 3D Exploded and 3D Pop-Out Card modes)
       window.addEventListener('pointermove', (e) => {
-        if (state.exploded && state.dragging) {
+        if (state.dragging) {
           const dx = e.clientX - state.dragStartX;
           const dy = e.clientY - state.dragStartY;
           state.dragStartX = e.clientX;
           state.dragStartY = e.clientY;
-          state.orbitY = Math.max(-68, Math.min(68, state.orbitY + dx * 0.35));
-          state.orbitX = Math.max(-40, Math.min(40, state.orbitX - dy * 0.3));
+          if (state.exploded) {
+            state.orbitY = Math.max(-68, Math.min(68, state.orbitY + dx * 0.35));
+            state.orbitX = Math.max(-40, Math.min(40, state.orbitX - dy * 0.3));
+          } else if (state.viewMode === 'card') {
+            state.cardOrbitY = Math.max(-42, Math.min(42, state.cardOrbitY + dx * 0.32));
+            state.cardOrbitX = Math.max(-28, Math.min(28, state.cardOrbitX - dy * 0.25));
+          }
           return;
         }
         state.pointerX = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -854,10 +1618,14 @@
       }, { passive: true });
 
       stage.addEventListener('pointerdown', (e) => {
-        if (!state.exploded) return;
+        if (!state.exploded && state.viewMode !== 'card') return;
         state.dragging = true;
         state.dragStartX = e.clientX;
         state.dragStartY = e.clientY;
+      });
+      stage.addEventListener('dblclick', () => {
+        state.cardOrbitX = 0; state.cardOrbitY = 0;
+        state.orbitX = 14; state.orbitY = -30;
       });
       window.addEventListener('pointerup', () => { state.dragging = false; });
 
@@ -872,15 +1640,19 @@
       const ctrlTrajectory = document.getElementById('ctrl-trajectory');
       const ctrlAmplitude = document.getElementById('ctrl-amplitude');
       const ctrlSpeed = document.getElementById('ctrl-speed');
-      const lblTrajectory = document.getElementById('lbl-trajectory');
-      const lblAmplitude = document.getElementById('lbl-amplitude');
-      const lblSpeed = document.getElementById('lbl-speed');
+      const ctrlSpread = document.getElementById('ctrl-spread');
+      const ctrlCardPop = document.getElementById('ctrl-cardpop');
+      const ctrlCardSheen = document.getElementById('ctrl-cardsheen');
+      const ctrlClockAfter = document.getElementById('ctrl-clock-after');
+      const ctrlClockTop = document.getElementById('ctrl-clocktop');
+      const expIncludeClock = document.getElementById('exp-include-clock');
       const exportSummary = document.getElementById('export-summary');
 
       function updateSummary() {
         const tierLabel = { low: '低景深', medium: '中景深', high: '高景深' }[state.intensity] || state.intensity;
         exportSummary.textContent =
-          '当前参数：' + tierLabel +
+          '当前配置：' + (VIEWMODE_NAMES[state.viewMode] || state.viewMode) +
+          ' · ' + tierLabel +
           ' · 轨迹「' + (TRAJECTORY_NAMES[state.trajectory] || state.trajectory) + '」' +
           ' · 幅度 ' + Math.round(state.amplitude * 100) + '%' +
           ' · 速度 ' + state.speed.toFixed(2) + '×';
@@ -888,61 +1660,120 @@
 
       function syncUI() {
         document.body.classList.toggle('mode-exploded', state.exploded);
-        document.body.classList.toggle('mode-fill', state.fillViewport && !state.exploded);
+        document.body.classList.toggle('mode-fill', state.fillViewport && !state.exploded && state.viewMode !== 'card');
+        document.body.classList.toggle('view-card', state.viewMode === 'card');
+        document.body.classList.toggle('view-lockscreen', state.viewMode === 'lockscreen');
+        document.body.classList.toggle('card-sheen-on', state.cardSheen);
+
         document.querySelectorAll('[data-intensity]').forEach((btn) => {
           btn.classList.toggle('is-active', btn.dataset.intensity === state.intensity);
         });
+        document.querySelectorAll('[data-viewmode]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.viewmode === state.viewMode);
+        });
         document.getElementById('btn-drift').classList.toggle('is-active', state.autoDrift);
-        document.getElementById('btn-motion').classList.toggle('is-active', motionPopover.classList.contains('is-open'));
+        document.getElementById('btn-settings').classList.toggle('is-active', settingsPopover.classList.contains('is-open'));
         document.getElementById('btn-exploded').classList.toggle('is-active', state.exploded);
         document.getElementById('btn-fill').classList.toggle('is-active', state.fillViewport);
+
+        document.getElementById('ctx-card').classList.toggle('is-visible', state.viewMode === 'card');
+        document.getElementById('ctx-lockscreen').classList.toggle('is-visible', state.viewMode === 'lockscreen');
 
         ctrlTrajectory.value = state.trajectory;
         ctrlAmplitude.value = String(Math.round(state.amplitude * 100));
         ctrlSpeed.value = String(state.speed);
-        lblTrajectory.textContent = TRAJECTORY_NAMES[state.trajectory] || state.trajectory;
-        lblAmplitude.textContent = Math.round(state.amplitude * 100) + '%';
-        lblSpeed.textContent = state.speed.toFixed(2) + '×';
+        ctrlSpread.value = String(Math.round(state.spreadFactor * 100));
+        ctrlCardPop.value = String(Math.round(state.cardPop * 100));
+        ctrlCardSheen.checked = state.cardSheen;
+        ctrlClockTop.value = String(state.clockTopPct);
+
+        document.getElementById('lbl-viewmode').textContent = VIEWMODE_NAMES[state.viewMode] || state.viewMode;
+        document.getElementById('lbl-trajectory').textContent = TRAJECTORY_NAMES[state.trajectory] || state.trajectory;
+        document.getElementById('lbl-amplitude').textContent = Math.round(state.amplitude * 100) + '%';
+        document.getElementById('lbl-speed').textContent = state.speed.toFixed(2) + '×';
+        document.getElementById('lbl-spread').textContent = Math.round(state.spreadFactor * 100) + '%';
+        document.getElementById('lbl-cardpop').textContent = Math.round(state.cardPop * 100) + '%';
+        document.getElementById('lbl-clocktop').textContent = state.clockTopPct + '%';
+
+        root.setProperty('--clock-top', state.clockTopPct + '%');
         updateSummary();
       }
+
+      // Settings Tabs
+      document.querySelectorAll('[data-pop-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.popTab;
+          document.querySelectorAll('[data-pop-tab]').forEach((t) => t.classList.toggle('is-active', t === tab));
+          document.getElementById('pane-motion').classList.toggle('is-active', target === 'motion');
+          document.getElementById('pane-layers').classList.toggle('is-active', target === 'layers');
+        });
+      });
+
+      document.querySelectorAll('[data-viewmode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.viewMode = btn.dataset.viewmode;
+          if (state.viewMode === 'card') {
+            state.fillViewport = false;
+            state.cardOrbitX = 0; state.cardOrbitY = 0;
+          }
+          expIncludeClock.checked = state.viewMode === 'lockscreen';
+          syncUI();
+        });
+      });
 
       ctrlTrajectory.addEventListener('change', () => { state.trajectory = ctrlTrajectory.value; syncUI(); });
       ctrlAmplitude.addEventListener('input', () => { state.amplitude = Number(ctrlAmplitude.value) / 100; syncUI(); });
       ctrlSpeed.addEventListener('input', () => { state.speed = Number(ctrlSpeed.value); syncUI(); });
+      ctrlSpread.addEventListener('input', () => { state.spreadFactor = Number(ctrlSpread.value) / 100; syncUI(); });
+      ctrlCardPop.addEventListener('input', () => { state.cardPop = Number(ctrlCardPop.value) / 100; syncUI(); });
+      ctrlCardSheen.addEventListener('change', () => { state.cardSheen = ctrlCardSheen.checked; syncUI(); });
+      ctrlClockAfter.addEventListener('change', () => {
+        state.clockAfterIdx = Number(ctrlClockAfter.value);
+        rebuildStage();
+        syncUI();
+      });
+      ctrlClockTop.addEventListener('input', () => { state.clockTopPct = Number(ctrlClockTop.value); syncUI(); });
+      document.getElementById('btn-reset-orbit').addEventListener('click', () => {
+        state.orbitY = -30; state.orbitX = 14; state.spreadFactor = 1.0; syncUI();
+      });
 
       document.querySelectorAll('[data-intensity]').forEach((btn) => {
         btn.addEventListener('click', () => { state.intensity = btn.dataset.intensity; syncUI(); });
       });
       document.getElementById('btn-drift').addEventListener('click', () => { state.autoDrift = !state.autoDrift; syncUI(); });
-      document.getElementById('btn-motion').addEventListener('click', () => {
-        motionPopover.classList.toggle('is-open');
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        settingsPopover.classList.toggle('is-open');
         syncUI();
       });
       document.getElementById('btn-exploded').addEventListener('click', () => {
         state.exploded = !state.exploded;
-        if (state.exploded) { state.orbitY = -32; state.orbitX = 15; motionPopover.classList.remove('is-open'); }
+        if (state.exploded) { state.orbitY = -30; state.orbitX = 14; settingsPopover.classList.remove('is-open'); }
         syncUI();
       });
       document.getElementById('btn-fill').addEventListener('click', () => {
         state.fillViewport = !state.fillViewport;
-        if (state.fillViewport) state.exploded = false;
+        if (state.fillViewport) {
+          state.exploded = false;
+          if (state.viewMode === 'card') state.viewMode = 'standard';
+        }
         syncUI();
       });
       document.getElementById('btn-qa').addEventListener('click', () => {
-        motionPopover.classList.remove('is-open');
+        settingsPopover.classList.remove('is-open');
         qaOverlay.classList.add('is-open');
         syncUI();
       });
       document.getElementById('btn-qa-close').addEventListener('click', () => qaOverlay.classList.remove('is-open'));
       document.getElementById('btn-export').addEventListener('click', () => {
-        motionPopover.classList.remove('is-open');
+        settingsPopover.classList.remove('is-open');
+        expIncludeClock.checked = state.viewMode === 'lockscreen';
         updateSummary();
         exportOverlay.classList.add('is-open');
         syncUI();
       });
       document.getElementById('btn-export-close').addEventListener('click', () => exportOverlay.classList.remove('is-open'));
       document.getElementById('btn-hide').addEventListener('click', () => {
-        motionPopover.classList.remove('is-open');
+        settingsPopover.classList.remove('is-open');
         document.body.classList.add('hud-hidden');
       });
       document.getElementById('btn-unhide').addEventListener('click', () => document.body.classList.remove('hud-hidden'));
@@ -953,13 +1784,13 @@
         if (e.key === 'Escape') {
           qaOverlay.classList.remove('is-open');
           exportOverlay.classList.remove('is-open');
-          motionPopover.classList.remove('is-open');
+          settingsPopover.classList.remove('is-open');
           syncUI();
         }
       });
 
       // =======================================================================
-      // Exporters: MP4/WebM, GIF89a, Wallpaper Engine ZIP, All-in-One ZIP
+      // Exporters: MP4/WebM, GIF89a, Wallpaper Engine ZIP, Single HTML, All-in-One ZIP
       // =======================================================================
       const expStatus = document.getElementById('exp-status');
       const expProg = document.getElementById('exp-progress');
@@ -968,12 +1799,11 @@
         document.getElementById('btn-run-video'),
         document.getElementById('btn-run-gif'),
         document.getElementById('btn-run-we'),
+        document.getElementById('btn-run-html'),
         document.getElementById('btn-run-all')
       ];
 
-      function setExportBusy(busy) {
-        expBtns.forEach((b) => { b.disabled = busy; });
-      }
+      function setExportBusy(busy) { expBtns.forEach((b) => { b.disabled = busy; }); }
 
       function setExportStatus(msg, pct, isErr) {
         expStatus.textContent = msg;
@@ -1003,6 +1833,27 @@
         return 1 + (preset.overscan - 1) * Math.max(0.65, amp) + 0.015;
       }
 
+      function drawLockscreenClockOnCanvas(ctx, w, h, tx, ty) {
+        const { dateStr, timeStr } = formatClockStrings();
+        const topY = h * (state.clockTopPct / 100);
+        const timeSize = Math.round(Math.min(w * 0.22, h * 0.165));
+        const dateSize = Math.max(14, Math.round(timeSize * 0.17));
+        ctx.save();
+        ctx.translate(w * 0.5 + tx, topY + ty);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+        ctx.shadowBlur = Math.round(timeSize * 0.18);
+        ctx.shadowOffsetY = Math.round(timeSize * 0.06);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.font = '500 ' + dateSize + 'px -apple-system, "SF Pro Display", "PingFang SC", sans-serif';
+        ctx.fillText(dateStr, 0, 0);
+        ctx.fillStyle = state.clockColor || 'rgba(255, 255, 255, 0.94)';
+        ctx.font = '700 ' + timeSize + 'px -apple-system, "SF Pro Display", "PingFang SC", sans-serif';
+        ctx.fillText(timeStr, 0, dateSize * 1.25);
+        ctx.restore();
+      }
+
       function drawSeamlessFrame(offCtx, w, h, u, durationSec) {
         const preset = PRESETS[state.intensity] || PRESETS.medium;
         const amp = state.amplitude;
@@ -1013,53 +1864,77 @@
         const baseOverscan = computeEffectiveOverscan(preset, amp);
         const focal = Array.isArray(cfg.focalPoint) ? cfg.focalPoint : [50, 50];
         const motionScale = (w / 1280) * Math.min(1.5, Math.max(0.4, amp));
+        const includeClock = expIncludeClock.checked;
 
         offCtx.clearRect(0, 0, w, h);
         offCtx.fillStyle = '#080a0f';
         offCtx.fillRect(0, 0, w, h);
 
         for (let i = 0; i < layerEls.length; i++) {
-          if (!state.visible[i]) continue;
-          const img = layerEls[i].img;
-          if (!img.naturalWidth) continue;
-          const meta = layerEls[i].meta;
-          const depth = meta.depth ?? 0.5;
-          const m = meta.motion || {};
-          const cycles = Math.max(1, Math.round((m.freq ?? 0.3) * durationSec * 0.5));
-          const phase = m.phase ?? 0;
+          if (state.visible[i]) {
+            const img = layerEls[i].img;
+            if (img.naturalWidth) {
+              const meta = layerEls[i].meta;
+              const depth = meta.depth ?? 0.5;
+              const m = meta.motion || {};
+              const cycles = Math.max(1, Math.round((m.freq ?? 0.3) * durationSec * 0.5));
+              const phase = m.phase ?? 0;
 
-          const bx = (m.bobX || 0) * motionScale * Math.cos(theta * cycles + phase);
-          const by = (m.bobY || 0) * motionScale * Math.sin(theta * cycles + phase);
-          const rotRad = ((m.rotDeg || 0) * Math.min(1.5, amp) * Math.sin(theta * cycles + phase)) * Math.PI / 180;
-          const tx = -traj.x * shiftXMax * depth + bx;
-          const ty = -traj.y * shiftYMax * depth + by;
-          const sc = baseOverscan * (1 + traj.dolly * amp * (0.45 + depth * 0.85));
+              const bx = (m.bobX || 0) * motionScale * Math.cos(theta * cycles + phase);
+              const by = (m.bobY || 0) * motionScale * Math.sin(theta * cycles + phase);
+              const rotRad = ((m.rotDeg || 0) * Math.min(1.5, amp) * Math.sin(theta * cycles + phase)) * Math.PI / 180;
+              let tx = (meta.lockX ? 0 : -traj.x * shiftXMax * depth) + bx;
+              let ty = (meta.lockY ? 0 : -traj.y * shiftYMax * depth) + by;
+              const sc = baseOverscan * (
+                traj.vertigo > 0
+                  ? (1 + Math.max(0, 1 - depth) * 0.26 * amp * traj.vertigo)
+                  : (1 + traj.dolly * amp * (0.45 + depth * 0.85))
+              );
 
-          const coverScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-          const sw = w / coverScale;
-          const sh = h / coverScale;
-          const sx = (img.naturalWidth - sw) * (focal[0] / 100);
-          const sy = (img.naturalHeight - sh) * (focal[1] / 100);
+              if (Array.isArray(meta.edgeLock) && meta.edgeLock.length > 0) {
+                const marginX = w * Math.max(0, sc - 1) * 0.42;
+                const marginY = h * Math.max(0, sc - 1) * 0.42;
+                if (meta.edgeLock.includes('left')) tx = Math.min(marginX, tx);
+                if (meta.edgeLock.includes('right')) tx = Math.max(-marginX, tx);
+                if (meta.edgeLock.includes('top')) ty = Math.min(marginY, ty);
+                if (meta.edgeLock.includes('bottom')) ty = Math.max(-marginY, ty);
+              }
 
-          offCtx.save();
-          if (meta.blurPx && meta.blurPx > 0) {
-            offCtx.filter = 'blur(' + (meta.blurPx * Math.min(w, h) / 900).toFixed(2) + 'px)';
+              const coverScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+              const sw = w / coverScale;
+              const sh = h / coverScale;
+              const sx = (img.naturalWidth - sw) * (focal[0] / 100);
+              const sy = (img.naturalHeight - sh) * (focal[1] / 100);
+
+              offCtx.save();
+              const dynBlur = (meta.blurPx || 0) + (i === 0 && traj.vertigo > 0 ? traj.vertigo * 1.4 * amp : 0);
+              if (dynBlur > 0.05) {
+                offCtx.filter = 'blur(' + (dynBlur * Math.min(w, h) / 900).toFixed(2) + 'px)';
+              }
+              if (m.alphaPulse) {
+                offCtx.globalAlpha = (1 - m.alphaPulse) + m.alphaPulse * (0.5 + 0.5 * Math.sin(theta * cycles + phase));
+              }
+              const pivX = traj.vertigo > 0 ? w * (focal[0] / 100) : w * 0.5;
+              const pivY = traj.vertigo > 0 ? h * (focal[1] / 100) : h * 0.5;
+              offCtx.translate(pivX + tx, pivY + ty);
+              offCtx.scale(sc, sc);
+              if (Math.abs(rotRad) > 1e-4) {
+                const rp = Array.isArray(m.rotPivot) ? m.rotPivot : [50, 50];
+                const rx = (rp[0] / 100) * w - pivX;
+                const ry = (rp[1] / 100) * h - pivY;
+                offCtx.translate(rx, ry);
+                offCtx.rotate(rotRad);
+                offCtx.translate(-rx, -ry);
+              }
+              offCtx.drawImage(img, sx, sy, sw, sh, -pivX, -pivY, w, h);
+              offCtx.restore();
+            }
           }
-          if (m.alphaPulse) {
-            offCtx.globalAlpha = (1 - m.alphaPulse) + m.alphaPulse * (0.5 + 0.5 * Math.sin(theta * cycles + phase));
+
+          if (includeClock && i === state.clockAfterIdx) {
+            const cDepth = ((cfg.layers[i].depth ?? 0.2) + ((cfg.layers[i + 1] && cfg.layers[i + 1].depth) ?? 0.7)) * 0.5;
+            drawLockscreenClockOnCanvas(offCtx, w, h, -traj.x * shiftXMax * cDepth, -traj.y * shiftYMax * cDepth);
           }
-          offCtx.translate(w * 0.5 + tx, h * 0.5 + ty);
-          offCtx.scale(sc, sc);
-          if (Math.abs(rotRad) > 1e-4) {
-            const rp = Array.isArray(m.rotPivot) ? m.rotPivot : [50, 50];
-            const px = (rp[0] / 100 - 0.5) * w;
-            const py = (rp[1] / 100 - 0.5) * h;
-            offCtx.translate(px, py);
-            offCtx.rotate(rotRad);
-            offCtx.translate(-px, -py);
-          }
-          offCtx.drawImage(img, sx, sy, sw, sh, -w * 0.5, -h * 0.5, w, h);
-          offCtx.restore();
         }
       }
 
@@ -1222,8 +2097,8 @@
           const lv = new DataView(lh);
           lv.setUint32(0, 0x04034b50, true);
           lv.setUint16(4, 20, true);
-          lv.setUint16(6, 0x0800, true); // UTF-8
-          lv.setUint16(8, 0, true);      // STORE
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
           lv.setUint32(14, crc, true);
           lv.setUint32(18, data.length, true);
           lv.setUint32(22, data.length, true);
@@ -1286,6 +2161,8 @@
           aspectRatio: cfg.aspectRatio || (16 / 9),
           focalPoint: cfg.focalPoint || [50, 50],
           accentColor: cfg.accentColor || '#7dd3fc',
+          originalSrc: state.originalSrc && state.originalSrc.startsWith('data:') ? state.originalSrc : '',
+          viewMode: state.viewMode,
           intensity: state.intensity,
           trajectory: state.trajectory,
           amplitude: Number(state.amplitude.toFixed(2)),
@@ -1293,8 +2170,17 @@
           autoDrift: state.autoDrift,
           fillViewport: state.fillViewport,
           wallpaperMode: false,
+          cardPop: Number(state.cardPop.toFixed(2)),
+          cardSheen: state.cardSheen,
+          lockscreen: {
+            insertAfterIndex: state.clockAfterIdx,
+            topPct: state.clockTopPct,
+            color: state.clockColor
+          },
           layers: cfg.layers.map((l, idx) => ({
             ...l,
+            depth: Number((l.depth ?? 0.5).toFixed(2)),
+            blurPx: Number((l.blurPx ?? 0).toFixed(1)),
             src: (inlinedSrcs && inlinedSrcs[idx]) || l.src
           })).filter((_, idx) => state.visible[idx])
         };
@@ -1320,12 +2206,13 @@
       async function buildCleanHtmlWithCurrentConfig() {
         const inlinedSrcs = await collectInlinedLayerSrcs();
         const clone = document.documentElement.cloneNode(true);
-        clone.querySelectorAll('.layer').forEach((n) => n.remove());
         const cloneStage = clone.querySelector('#stage');
-        if (cloneStage) cloneStage.removeAttribute('style');
+        if (cloneStage) { cloneStage.innerHTML = ''; cloneStage.removeAttribute('style'); }
         const cloneQa = clone.querySelector('#qa-grid');
         if (cloneQa) cloneQa.innerHTML = '';
-        clone.querySelectorAll('.modal-overlay, .motion-popover').forEach((n) => n.classList.remove('is-open'));
+        const cloneLe = clone.querySelector('#layer-editor-list');
+        if (cloneLe) cloneLe.innerHTML = '';
+        clone.querySelectorAll('.modal-overlay, .settings-popover').forEach((n) => n.classList.remove('is-open'));
         const body = clone.querySelector('body');
         if (body) body.className = '';
         const cfgScript = clone.querySelector('#scene-config-script');
@@ -1368,6 +2255,7 @@
                   { label: '柔和椭圆 / Gentle Orbit', value: 'orbit' },
                   { label: '水平滑轨 / Horizontal Pan', value: 'horizontal' },
                   { label: '呼吸推拉 / Dolly Breathe', value: 'breathe' },
+                  { label: '希区柯克变焦 / Dolly Zoom', value: 'dollyZoom' },
                   { label: '8 字缓游 / Figure-8', value: 'figure8' },
                   { label: '弧形摇移 / Pendulum Arc', value: 'arc' },
                   { label: '仅跟随鼠标 / Pointer Only', value: 'still' }
@@ -1408,7 +2296,7 @@
 
       async function recordVideoBytes(durationSec, progressOffset, progressSpan) {
         if (typeof MediaRecorder === 'undefined') {
-          throw new Error('当前浏览器不支持 MediaRecorder，请改用命令行 scripts/export_media.mjs 导出 MP4。');
+          throw new Error('当前浏览器不支持 MediaRecorder，请改用命令行导出 MP4。');
         }
         const [w, h] = resolveExportDimensions();
         const off = document.createElement('canvas');
@@ -1454,6 +2342,34 @@
         const baseDur = Number(document.getElementById('exp-duration').value) || 10;
         return Math.max(3, Math.round((baseDur / Math.max(0.25, state.speed)) * 2) / 2);
       }
+
+      async function downloadUpdatedSingleHtml() {
+        const htmlText = await buildCleanHtmlWithCurrentConfig();
+        const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+        triggerDownload(blob, 'banana3-25d-preview.html');
+        return blob.size;
+      }
+
+      document.getElementById('btn-save-html').addEventListener('click', async () => {
+        try {
+          await downloadUpdatedSingleHtml();
+        } catch (err) {
+          alert('保存失败：' + err.message);
+        }
+      });
+
+      document.getElementById('btn-run-html').addEventListener('click', async () => {
+        setExportBusy(true);
+        try {
+          setExportStatus('正在生成便携单文件 HTML...', 60);
+          const bytes = await downloadUpdatedSingleHtml();
+          setExportStatus('单文件 HTML 已下载（' + (bytes / 1024 / 1024).toFixed(2) + ' MB，已保存所有当前参数与图层设置）！', 100);
+        } catch (err) {
+          setExportStatus('保存失败：' + err.message, null, true);
+        } finally {
+          setExportBusy(false);
+        }
+      });
 
       document.getElementById('btn-run-gif').addEventListener('click', async () => {
         try { checkCanvasExportable(); } catch (_) {
@@ -1556,12 +2472,11 @@
           const preset = PRESETS[state.intensity] || PRESETS.medium;
           const amp = state.amplitude;
 
-          // Smooth continuous phase advance (base cycle = 14s at speed=1.0 -> gentle & nausea-free)
           if (state.autoDrift && state.trajectory !== 'still') {
             state.phaseRad += dt * ((Math.PI * 2) / 14) * state.speed;
           }
 
-          const traj = state.autoDrift ? sampleTrajectory(state.trajectory, state.phaseRad, false) : { x: 0, y: 0, dolly: 0 };
+          const traj = state.autoDrift ? sampleTrajectory(state.trajectory, state.phaseRad, false) : { x: 0, y: 0, dolly: 0, vertigo: 0 };
           const idleWeight = Math.min(1, Math.max(0, (now - state.lastPointerTime - 1500) / 2400));
 
           const targetX = (state.autoDrift && state.trajectory !== 'still')
@@ -1581,17 +2496,32 @@
           state.smoothOrbitY += (state.orbitY - state.smoothOrbitY) * 0.14;
 
           const ep = state.explodedProgress;
-          const tiltY = state.smoothX * preset.tiltY * amp;
-          const tiltX = -state.smoothY * preset.tiltX * amp;
+          const isCard = state.viewMode === 'card' && !state.exploded;
+          const cardTiltScale = isCard ? 4.2 : 1.0;
+          const tiltY = state.smoothX * preset.tiltY * amp * cardTiltScale + (isCard ? state.cardOrbitY : 0);
+          const tiltX = -state.smoothY * preset.tiltX * amp * cardTiltScale + (isCard ? state.cardOrbitX : 0);
           const baseOverscan = computeEffectiveOverscan(preset, amp);
 
-          const curScale = 1 * (1 - ep) + 0.76 * ep;
+          const baseStageScale = isCard ? 0.84 : 1.0;
+          const curScale = baseStageScale * (1 - ep) + 0.62 * ep;
+          const curStageY = 12 * ep;
           const curRotX = tiltX * (1 - ep) + state.smoothOrbitX * ep;
           const curRotY = tiltY * (1 - ep) + state.smoothOrbitY * ep;
           stage.style.transform =
-            'scale(' + curScale.toFixed(4) + ') rotateX(' + curRotX.toFixed(3) + 'deg) rotateY(' + curRotY.toFixed(3) + 'deg)';
+            'translateY(' + curStageY.toFixed(1) + 'px) scale(' + curScale.toFixed(4) + ') rotateX(' + curRotX.toFixed(3) + 'deg) rotateY(' + curRotY.toFixed(3) + 'deg)';
 
-          const gap = Math.min(82, Math.max(46, 260 / Math.max(1, layerEls.length)));
+          if (cardSheenEl && isCard && state.cardSheen) {
+            const bgPosX = 50 + state.smoothX * 32 + state.cardOrbitY * 0.7;
+            const bgPosY = 50 + state.smoothY * 26 - state.cardOrbitX * 0.7;
+            cardSheenEl.style.backgroundPosition = bgPosX.toFixed(1) + '% ' + bgPosY.toFixed(1) + '%';
+          }
+          if (cardInnerFrameEl) {
+            cardInnerFrameEl.style.transform = 'translateZ(' + (isCard ? (14 * state.cardPop).toFixed(1) : '0') + 'px)';
+          }
+
+          const stageRectW = stage.clientWidth || 1280;
+          const stageRectH = stage.clientHeight || 720;
+          const gap = Math.min(76, Math.max(44, 240 / Math.max(1, layerEls.length)));
           const mid = (layerEls.length - 1) * 0.5;
           const tSec = now * 0.001;
 
@@ -1605,17 +2535,42 @@
             const by = reducedMotion ? 0 : (m.bobY || 0) * Math.min(1.5, amp) * Math.sin(tSec * freq + phase);
             const rot = reducedMotion ? 0 : (m.rotDeg || 0) * Math.min(1.5, amp) * Math.sin(tSec * freq + phase);
 
-            const tx = (-state.smoothX * preset.shiftX * amp * depth + bx) * (1 - ep);
-            const ty = (-state.smoothY * preset.shiftY * amp * depth + by) * (1 - ep);
-            const tz = ((i - mid) * gap) * ep;
-            const normalScale = baseOverscan * (1 + traj.dolly * amp * (0.45 + depth * 0.85));
+            let tx = ((item.meta.lockX ? 0 : -state.smoothX * preset.shiftX * amp * depth) + bx) * (1 - ep);
+            let ty = ((item.meta.lockY ? 0 : -state.smoothY * preset.shiftY * amp * depth) + by) * (1 - ep);
+
+            const normalScale = isCard
+              ? (i === 0 ? 1.0 : 1.0)
+              : baseOverscan * (
+                  traj.vertigo > 0
+                    ? (1 + Math.max(0, 1 - depth) * 0.26 * amp * traj.vertigo)
+                    : (1 + traj.dolly * amp * (0.45 + depth * 0.85))
+                );
             const layerScale = normalScale * (1 - ep) + 1.0 * ep;
+
+            // Asymmetric edge-lock clamping so cut foreground borders never drift inward
+            if (!isCard && ep < 0.05 && Array.isArray(item.meta.edgeLock) && item.meta.edgeLock.length > 0) {
+              const marginX = stageRectW * Math.max(0, layerScale - 1) * 0.42;
+              const marginY = stageRectH * Math.max(0, layerScale - 1) * 0.42;
+              if (item.meta.edgeLock.includes('left')) tx = Math.min(marginX, tx);
+              if (item.meta.edgeLock.includes('right')) tx = Math.max(-marginX, tx);
+              if (item.meta.edgeLock.includes('top')) ty = Math.min(marginY, ty);
+              if (item.meta.edgeLock.includes('bottom')) ty = Math.max(-marginY, ty);
+            }
+
+            const cardTz = isCard ? (i === 0 ? 0 : (26 + ((i - 1) / Math.max(1, layerEls.length - 2)) * 46) * state.cardPop) : 0;
+            const tz = cardTz * (1 - ep) + ((i - mid) * gap * state.spreadFactor) * ep;
             const curRotZ = rot * (1 - ep);
 
             item.el.style.transform =
               'translate3d(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px, ' + tz.toFixed(2) + 'px) ' +
               'scale(' + layerScale.toFixed(4) + ') ' +
               (Math.abs(curRotZ) > 0.005 ? 'rotate(' + curRotZ.toFixed(3) + 'deg)' : '');
+
+            // Optical Dolly Zoom shallow-DOF rack-focus on L1 (reset to none near 0 to save GPU memory)
+            if (i === 0 && !isCard) {
+              const dynBlur = (item.meta.blurPx || 0) + (traj.vertigo > 0 ? traj.vertigo * 1.4 * amp * (1 - ep) : 0);
+              item.img.style.filter = dynBlur > 0.06 ? ('blur(' + dynBlur.toFixed(2) + 'px)') : 'none';
+            }
 
             if (m.alphaPulse && !reducedMotion && state.visible[i] && ep < 0.5) {
               const a = (1 - m.alphaPulse) + m.alphaPulse * (0.5 + 0.5 * Math.sin(tSec * freq * 1.5 + phase));
@@ -1624,6 +2579,17 @@
               item.el.style.opacity = state.visible[i] ? '1' : '0';
             }
           });
+
+          // Sync spatial lockscreen clock parallax depth
+          if (clockEl && state.viewMode === 'lockscreen') {
+            const behind = cfg.layers[state.clockAfterIdx];
+            const ahead = cfg.layers[state.clockAfterIdx + 1];
+            const cDepth = (((behind && behind.depth) ?? 0.2) + ((ahead && ahead.depth) ?? 0.7)) * 0.5;
+            const ctx = (-state.smoothX * preset.shiftX * amp * cDepth) * (1 - ep);
+            const cty = (-state.smoothY * preset.shiftY * amp * cDepth) * (1 - ep);
+            const ctz = ((state.clockAfterIdx + 0.5 - mid) * gap * state.spreadFactor) * ep;
+            clockEl.style.transform = 'translate3d(' + ctx.toFixed(2) + 'px, ' + cty.toFixed(2) + 'px, ' + ctz.toFixed(2) + 'px)';
+          }
         }
         requestAnimationFrame(tick);
       }
