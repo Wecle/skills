@@ -768,7 +768,7 @@ function bundleStandaloneHtml(htmlPath, baseDir, outPath) {
 
   html = html.replace(/(src\s*:\s*["'])(\.[^"']+)(["'])/g, (match, pre, relPath, post) => {
     const fullPath = path.resolve(baseDir, relPath);
-    if (!fs.existsSync(fullPath)) return match;
+    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) return match;
     const ext = path.extname(fullPath).toLowerCase();
     const mime = mimeMap[ext] || 'image/png';
     const b64 = fs.readFileSync(fullPath).toString('base64');
@@ -1091,14 +1091,23 @@ async function main() {
     } else if (args.gif && fs.existsSync(path.resolve(args.gif))) {
       zipEntries.push({ name: 'preview.gif', data: fs.readFileSync(path.resolve(args.gif)) });
     }
-    if (args.gif && fs.existsSync(path.resolve(args.gif))) {
-      zipEntries.push({ name: `exports/${path.basename(args.gif)}`, data: fs.readFileSync(path.resolve(args.gif)) });
-    }
-    if (args.mp4 && fs.existsSync(path.resolve(args.mp4))) {
-      zipEntries.push({ name: `exports/${path.basename(args.mp4)}`, data: fs.readFileSync(path.resolve(args.mp4)) });
-    }
-    if (args.bundleHtml && fs.existsSync(path.resolve(args.bundleHtml))) {
-      zipEntries.push({ name: `exports/${path.basename(args.bundleHtml)}`, data: fs.readFileSync(path.resolve(args.bundleHtml)) });
+    const seenExports = new Set();
+    const addExportFile = (fp) => {
+      if (!fp || !fs.existsSync(fp) || !fs.statSync(fp).isFile()) return;
+      const name = `exports/${path.basename(fp)}`;
+      if (seenExports.has(name) || path.resolve(fp) === outZip) return;
+      seenExports.add(name);
+      zipEntries.push({ name, data: fs.readFileSync(fp) });
+    };
+    if (args.gif) addExportFile(path.resolve(args.gif));
+    if (args.mp4) addExportFile(path.resolve(args.mp4));
+    if (args.bundleHtml) addExportFile(path.resolve(args.bundleHtml));
+    // Also include existing mp4/gif exports in the output directory if present
+    const outDir = path.join(baseDir, 'output');
+    if (fs.existsSync(outDir) && fs.statSync(outDir).isDirectory()) {
+      for (const f of fs.readdirSync(outDir).sort()) {
+        if (/\.(mp4|webm|gif)$/i.test(f)) addExportFile(path.join(outDir, f));
+      }
     }
     writeZipArchive(outZip, zipEntries);
     report.outputs.zip = {
