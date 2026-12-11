@@ -11,7 +11,7 @@ Both HTML templates (`preview-template.html` and `hero-template.html`) open clea
 - **No `fetch()` calls for local JSON**: `window.SCENE_CONFIG` sits inline inside `<script>` between `// >>> SCENE_CONFIG_START` and `// <<< SCENE_CONFIG_END`.
 - **Classic inline `<script>` IIFE** (not `type="module"`), avoiding Chrome/Safari `file://` module CORS blocks.
 - **Pixel-locked responsive framing**: every `L1..LN` shares identical dimensions and `object-fit: cover; object-position: var(--focal-x) var(--focal-y);`, so layers never drift apart across ultrawide, laptop, tablet, and mobile screens.
-- **Note on in-browser Canvas GIF/Video export under `file://`**: Browsers taint Canvas when drawing external `./layers/*.png` over `file://`. To make the in-browser "导出 GIF / 导出循环视频" buttons work directly on `file://` double-click, generate a base64-inlined single file via `export_media.mjs --bundle-html <out.html>` (or serve the folder on `http://localhost`).
+- **Self-contained Base64 single-file HTML by default**: Run `export_media.mjs --html <index.html> --inline` after updating `SCENE_CONFIG`. Because all RGBA layers are embedded directly as Base64 `data:image/png;base64,...` URIs, double-clicking `index.html` works immediately offline AND enables all in-browser Canvas exports (MP4/WebM, GIF, Wallpaper Engine `.zip`, All-in-One `.zip`) directly via `file://`.
 
 ---
 
@@ -112,7 +112,7 @@ For macOS Aerial/video wallpaper apps, Android video wallpapers, or iOS Live Pho
   - Recommended presets:
     - README / Docs / Social preview: `--gif-width 640 --gif-fps 20 --gif-duration 4` (usually 1.5–4 MB)
     - Lightweight thumbnail / chat sticker: `--gif-width 480 --gif-fps 15 --gif-duration 4` (< 1.5 MB)
-- **In-Browser One-Click GIF**: Click `导出 GIF/视频` in `preview-template.html` (use `standalone_25d.html` or `http://localhost` so Canvas pixel reads aren't blocked by `file://` CORS).
+- **In-Browser One-Click GIF**: Click `导出` → `导出无缝 GIF` directly inside the self-contained single-file `index.html`.
 
 ---
 

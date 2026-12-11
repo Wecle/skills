@@ -1280,7 +1280,7 @@
         }
       }
 
-      function buildCurrentConfigSnapshot() {
+      function buildCurrentConfigSnapshot(inlinedSrcs) {
         return {
           title: cfg.title || '2.5D Parallax Preview',
           aspectRatio: cfg.aspectRatio || (16 / 9),
@@ -1295,12 +1295,30 @@
           wallpaperMode: false,
           layers: cfg.layers.map((l, idx) => ({
             ...l,
-            src: './layers/' + l.id + '.png'
+            src: (inlinedSrcs && inlinedSrcs[idx]) || l.src
           })).filter((_, idx) => state.visible[idx])
         };
       }
 
-      function buildCleanHtmlWithCurrentConfig() {
+      async function collectInlinedLayerSrcs() {
+        const srcs = [];
+        for (let i = 0; i < layerEls.length; i++) {
+          const layer = layerEls[i].meta;
+          if (layer.src && layer.src.startsWith('data:')) {
+            srcs.push(layer.src);
+            continue;
+          }
+          const img = layerEls[i].img;
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext('2d').drawImage(img, 0, 0);
+          srcs.push(c.toDataURL('image/png'));
+        }
+        return srcs;
+      }
+
+      async function buildCleanHtmlWithCurrentConfig() {
+        const inlinedSrcs = await collectInlinedLayerSrcs();
         const clone = document.documentElement.cloneNode(true);
         clone.querySelectorAll('.layer').forEach((n) => n.remove());
         const cloneStage = clone.querySelector('#stage');
@@ -1314,7 +1332,7 @@
         if (cfgScript) {
           cfgScript.textContent =
             '\n    // >>> SCENE_CONFIG_START\n' +
-            '    window.SCENE_CONFIG = ' + JSON.stringify(buildCurrentConfigSnapshot(), null, 6) + ';\n' +
+            '    window.SCENE_CONFIG = ' + JSON.stringify(buildCurrentConfigSnapshot(inlinedSrcs), null, 6) + ';\n' +
             '    // <<< SCENE_CONFIG_END\n  ';
         }
         return '<!DOCTYPE html>\n' + clone.outerHTML;
@@ -1361,35 +1379,6 @@
             }
           }
         }, null, 2);
-      }
-
-      async function collectLayerPngEntries() {
-        const out = [];
-        for (let i = 0; i < layerEls.length; i++) {
-          if (!state.visible[i]) continue;
-          const layer = layerEls[i].meta;
-          const img = layerEls[i].img;
-          let bytes;
-          if (layer.src.startsWith('data:')) {
-            const b64 = layer.src.split(',')[1] || '';
-            const bin = atob(b64);
-            bytes = new Uint8Array(bin.length);
-            for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-          } else {
-            try {
-              const res = await fetch(layer.src);
-              bytes = new Uint8Array(await res.arrayBuffer());
-            } catch (_) {
-              const c = document.createElement('canvas');
-              c.width = img.naturalWidth; c.height = img.naturalHeight;
-              c.getContext('2d').drawImage(img, 0, 0);
-              const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-              bytes = new Uint8Array(await blob.arrayBuffer());
-            }
-          }
-          out.push({ name: 'layers/' + layer.id + '.png', data: bytes });
-        }
-        return out;
       }
 
       async function renderGifBytes(maxLongEdge, durationSec, fps, progressOffset, progressSpan) {
@@ -1468,7 +1457,7 @@
 
       document.getElementById('btn-run-gif').addEventListener('click', async () => {
         try { checkCanvasExportable(); } catch (_) {
-          setExportStatus('当前以 file:// 打开外部图层，请改用单文件内联版 HTML 或通过本地服务打开后导出。', null, true);
+          setExportStatus('请确保图层已内联为 Base64 或通过本地服务访问后再导出。', null, true);
           return;
         }
         setExportBusy(true);
@@ -1487,7 +1476,7 @@
 
       document.getElementById('btn-run-video').addEventListener('click', async () => {
         try { checkCanvasExportable(); } catch (_) {
-          setExportStatus('当前以 file:// 打开外部图层，请改用单文件内联版 HTML 或通过本地服务打开后导出。', null, true);
+          setExportStatus('请确保图层已内联为 Base64 或通过本地服务访问后再导出。', null, true);
           return;
         }
         setExportBusy(true);
@@ -1505,7 +1494,7 @@
 
       document.getElementById('btn-run-we').addEventListener('click', async () => {
         try { checkCanvasExportable(); } catch (_) {
-          setExportStatus('当前以 file:// 打开外部图层，请改用单文件内联版 HTML 或通过本地服务打开后导出。', null, true);
+          setExportStatus('请确保图层已内联为 Base64 或通过本地服务访问后再导出。', null, true);
           return;
         }
         setExportBusy(true);
@@ -1513,12 +1502,11 @@
           const dur = Math.min(8, getEffectiveExportDuration());
           const { bytes: gifBytes } = await renderGifBytes(512, dur, 14, 0, 75);
           setExportStatus('正在打包 Wallpaper Engine 壁纸压缩包...', 88);
-          const layerEntries = await collectLayerPngEntries();
+          const singleHtml = await buildCleanHtmlWithCurrentConfig();
           const zip = buildZipBlob([
-            { name: 'index.html', data: buildCleanHtmlWithCurrentConfig() },
+            { name: 'index.html', data: singleHtml },
             { name: 'project.json', data: buildWallpaperProjectJsonText('preview.gif') },
-            { name: 'preview.gif', data: gifBytes },
-            ...layerEntries
+            { name: 'preview.gif', data: gifBytes }
           ]);
           triggerDownload(zip, 'wallpaper-engine-25d.zip');
           setExportStatus('Wallpaper Engine 动态壁纸包已下载（' + (zip.size / 1024 / 1024).toFixed(2) + ' MB），解压后在 Wallpaper Engine 打开 project.json 即可！', 100);
@@ -1531,7 +1519,7 @@
 
       document.getElementById('btn-run-all').addEventListener('click', async () => {
         try { checkCanvasExportable(); } catch (_) {
-          setExportStatus('当前以 file:// 打开外部图层，请改用单文件内联版 HTML 或通过本地服务打开后导出。', null, true);
+          setExportStatus('请确保图层已内联为 Base64 或通过本地服务访问后再导出。', null, true);
           return;
         }
         setExportBusy(true);
@@ -1540,18 +1528,17 @@
           const gifDur = Math.min(8, videoDur);
           const { bytes: gifBytes } = await renderGifBytes(640, gifDur, 16, 0, 42);
           const { bytes: vidBytes, ext } = await recordVideoBytes(videoDur, 42, 46);
-          setExportStatus('正在打包全套压缩包（HTML + 图层 + Wallpaper Engine + GIF + 视频）...', 92);
-          const layerEntries = await collectLayerPngEntries();
+          setExportStatus('正在打包全套压缩包（单文件 HTML + Wallpaper Engine + GIF + 视频）...', 92);
+          const singleHtml = await buildCleanHtmlWithCurrentConfig();
           const zip = buildZipBlob([
-            { name: 'index.html', data: buildCleanHtmlWithCurrentConfig() },
+            { name: 'index.html', data: singleHtml },
             { name: 'project.json', data: buildWallpaperProjectJsonText('preview.gif') },
             { name: 'preview.gif', data: gifBytes },
             { name: 'exports/parallax_25d.gif', data: gifBytes },
-            { name: 'exports/wallpaper_25d_60fps.' + ext, data: vidBytes },
-            ...layerEntries
+            { name: 'exports/wallpaper_25d_60fps.' + ext, data: vidBytes }
           ]);
           triggerDownload(zip, 'banana3-25d-all-in-one.zip');
-          setExportStatus('全套压缩包导出完成（' + (zip.size / 1024 / 1024).toFixed(2) + ' MB，包含预览网页、Wallpaper Engine 清单、GIF 与循环视频）！', 100);
+          setExportStatus('全套压缩包导出完成（' + (zip.size / 1024 / 1024).toFixed(2) + ' MB，包含单文件预览网页、Wallpaper Engine 清单、GIF 与循环视频）！', 100);
         } catch (err) {
           setExportStatus('全套导出失败：' + err.message, null, true);
         } finally {

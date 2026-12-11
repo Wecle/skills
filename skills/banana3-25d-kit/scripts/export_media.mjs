@@ -4,17 +4,17 @@
  * Built with Node.js standard modules (fs, path, zlib, vm, child_process) + optional ffmpeg.
  *
  * Capabilities:
- *   1. --mp4 <out.mp4>          Render seamless-loop 60fps H.264 MP4 live wallpaper (requires ffmpeg)
- *   2. --gif <out.gif>          Render seamless-loop GIF (uses ffmpeg 2-pass palettegen when available,
+ *   1. --inline                 Inline local layers as Base64 data URIs directly into --html (default single-file HTML)
+ *   2. --mp4 <out.mp4>          Render seamless-loop 60fps H.264 MP4 live wallpaper (requires ffmpeg)
+ *   3. --gif <out.gif>          Render seamless-loop GIF (uses ffmpeg 2-pass palettegen when available,
  *                               otherwise uses built-in pure-JS Median-Cut + LZW GIF89a encoder)
- *   3. --bundle-html <out.html> Inline local layers as base64 data URIs into a single file://-safe HTML
  *   4. --wallpaper-project      Write Wallpaper Engine project.json alongside index.html
- *   5. --zip <out.zip>          Package HTML, layers, Wallpaper Engine manifest, GIF & MP4 into one .zip
+ *   5. --zip <out.zip>          Package single-file HTML, Wallpaper Engine manifest, GIF & MP4 into one .zip
  *
  * Usage examples:
- *   node export_media.mjs --html ./index.html --gif ./output/preview.gif --mp4 ./output/wallpaper.mp4
- *   node export_media.mjs --html ./index.html --trajectory horizontal --amplitude 0.8 --duration 12 --mp4 ./output/calm.mp4
- *   node export_media.mjs --html ./index.html --mp4 ./output/wallpaper.mp4 --gif ./output/preview.gif --wallpaper-project --zip ./output/all_in_one.zip
+ *   node export_media.mjs --html ./index.html --inline
+ *   node export_media.mjs --html ./index.html --inline --gif ./output/parallax_25d.gif --mp4 ./output/wallpaper_60fps.mp4
+ *   node export_media.mjs --html ./index.html --inline --mp4 ./output/wallpaper_60fps.mp4 --gif ./output/parallax_25d.gif --wallpaper-project --zip ./output/banana3_25d_bundle.zip
  */
 
 import fs from 'node:fs';
@@ -63,6 +63,7 @@ function parseArgs(argv) {
     else if (a === '--task-dir' && argv[i + 1]) out.taskDir = argv[++i];
     else if (a === '--mp4' && argv[i + 1]) out.mp4 = argv[++i];
     else if (a === '--gif' && argv[i + 1]) out.gif = argv[++i];
+    else if (a === '--inline') out.inline = true;
     else if (a === '--bundle-html' && argv[i + 1]) out.bundleHtml = argv[++i];
     else if (a === '--zip' && argv[i + 1]) out.zip = argv[++i];
     else if (a === '--wallpaper-project') out.wallpaperProject = true;
@@ -918,14 +919,15 @@ function writeZipArchive(outPath, entries) {
 // =============================================================================
 async function main() {
   const args = parseArgs(process.argv);
-  if (args.help || (!args.mp4 && !args.gif && !args.bundleHtml && !args.wallpaperProject && !args.zip)) {
+  if (args.help || (!args.inline && !args.mp4 && !args.gif && !args.bundleHtml && !args.wallpaperProject && !args.zip)) {
     console.log([
       'Native Node.js 2.5D media exporter & packager (+ optional ffmpeg).',
       '',
       'Usage:',
-      '  node export_media.mjs --html <index.html> [--mp4 out.mp4] [--gif out.gif] [--bundle-html out.html] [--wallpaper-project] [--zip out.zip]',
+      '  node export_media.mjs --html <index.html> [--inline] [--mp4 out.mp4] [--gif out.gif] [--wallpaper-project] [--zip out.zip]',
       '',
       'Options:',
+      '  --inline             Inline local layer PNGs as Base64 data URIs directly into --html',
       '  --size WxH           Target MP4 size (e.g. 1920x1080 or 1080x1920)',
       '  --fps N              MP4 frame rate (default: 60)',
       '  --duration S         MP4 loop duration in seconds (default: 10, calm seamless glide)',
@@ -1042,13 +1044,14 @@ async function main() {
     };
   }
 
-  // 3. Bundle Self-Contained Single-File HTML
-  if (args.bundleHtml) {
-    if (!htmlPath) throw new Error('--bundle-html requires --html <path/to/index.html>');
-    const outHtml = path.resolve(args.bundleHtml);
+  // 3. Inline Layers as Base64 Single-File HTML (in-place --inline or explicit --bundle-html)
+  if (args.inline || args.bundleHtml) {
+    if (!htmlPath) throw new Error('--inline / --bundle-html requires --html <path/to/index.html>');
+    const outHtml = args.bundleHtml ? path.resolve(args.bundleHtml) : htmlPath;
     bundleStandaloneHtml(htmlPath, baseDir, outHtml);
-    report.outputs.bundle_html = {
+    report.outputs.html = {
       path: outHtml,
+      inlined_base64: true,
       mb: Number((fs.statSync(outHtml).size / 1024 / 1024).toFixed(2)),
     };
   }
@@ -1063,10 +1066,11 @@ async function main() {
     report.outputs.wallpaper_project = projPath;
   }
 
-  // 5. All-in-One ZIP Archive (HTML + layers + Wallpaper Engine + Hero if present + GIF + MP4)
+  // 5. All-in-One ZIP Archive (Single-file HTML + Wallpaper Engine + Hero if present + GIF + MP4)
   if (args.zip) {
     const outZip = path.resolve(args.zip);
     const zipEntries = [];
+    const htmlIsInlined = Boolean(args.inline) || (cfg.layers || []).every((l) => l.src && l.src.startsWith('data:'));
     if (htmlPath && fs.existsSync(htmlPath)) {
       zipEntries.push({ name: 'index.html', data: fs.readFileSync(htmlPath) });
     }
@@ -1077,11 +1081,14 @@ async function main() {
     if (projPath && fs.existsSync(projPath)) {
       zipEntries.push({ name: 'project.json', data: fs.readFileSync(projPath) });
     }
-    for (const layer of (cfg.layers || [])) {
-      if (layer.src && !layer.src.startsWith('data:')) {
-        const lp = path.resolve(baseDir, layer.src);
-        if (fs.existsSync(lp)) {
-          zipEntries.push({ name: `layers/${path.basename(lp)}`, data: fs.readFileSync(lp) });
+    // Include separate layers/ only if index.html still references external files
+    if (!htmlIsInlined) {
+      for (const layer of (cfg.layers || [])) {
+        if (layer.src && !layer.src.startsWith('data:')) {
+          const lp = path.resolve(baseDir, layer.src);
+          if (fs.existsSync(lp) && fs.statSync(lp).isFile()) {
+            zipEntries.push({ name: `layers/${path.basename(lp)}`, data: fs.readFileSync(lp) });
+          }
         }
       }
     }
@@ -1101,7 +1108,6 @@ async function main() {
     };
     if (args.gif) addExportFile(path.resolve(args.gif));
     if (args.mp4) addExportFile(path.resolve(args.mp4));
-    if (args.bundleHtml) addExportFile(path.resolve(args.bundleHtml));
     // Also include existing mp4/gif exports in the output directory if present
     const outDir = path.join(baseDir, 'output');
     if (fs.existsSync(outDir) && fs.statSync(outDir).isDirectory()) {

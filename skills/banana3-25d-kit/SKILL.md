@@ -40,10 +40,10 @@ YYYYMMDD_HHMMSS/
 ├── original.<ext>        # Source image (uploaded or generated master visual)
 ├── prompts.md            # Depth plan + copy-paste Web & Per-Layer prompts
 ├── prompts.json          # Structured layer spec (id, name, depth, prompt)
-├── layers/               # L1.png (opaque backdrop) + L2.png..LN.png (native RGBA)
-├── index.html            # Interactive Preview / Hero / Live Wallpaper (file:// safe)
+├── layers/               # L1.png (opaque backdrop) + L2.png..LN.png (native RGBA source layers)
+├── index.html            # Self-contained Base64 single-file HTML (default output; double-click ready)
 ├── project.json          # (Wallpaper mode) Wallpaper Engine manifest + live sliders
-└── output/               # (Optional exports) preview.gif, wallpaper.mp4, standalone.html
+└── output/               # (Optional exports) parallax_25d.gif, wallpaper_60fps.mp4, banana3_25d_bundle.zip
 ```
 
 ---
@@ -100,16 +100,22 @@ Copy outputs to `<task_dir>/layers/L1.png`, `L2.png`, ..., `LN.png`.
    Confirm `L1` is opaque (`alpha0_pct <= 0.5%`), `L2..LN` are true RGBA with real transparency (`alpha0_pct >= 1%`), and dimensions align. Re-extract any layer that came back with a solid background.
 2. Visually inspect layers via `read_file` to verify **painter's order**: if a framing layer has a silhouette cutout notch around the hero subject, reorder it *behind* the hero in `SCENE_CONFIG.layers` so parallax never reveals an empty gap.
 
-### Step 5 — Generate `index.html` & Export Requested Deliverables
+### Step 5 — Generate Single-File Base64 HTML & Export Deliverables
 
 Read [web-parallax-engine.md](./references/web-parallax-engine.md) when customizing Hero typography, Z-interleaving, Wallpaper Engine properties, or GIF/MP4 loop parameters.
 
-1. **Create `<task_dir>/index.html`** (fast & lossless via template copy):
-   - For **`preview`**, **`wallpaper`**, or **`gif`-first** workflows: copy [preview-template.html](./assets/preview-template.html) to `<task_dir>/index.html`. (Set `wallpaperMode: true` only if the user exclusively wants a pure chromeless wallpaper; otherwise keep `false` so `index.html` opens with controls while `index.html?wallpaper=1` runs in pure wallpaper mode.)
-   - For **`hero`** workflows: copy [hero-template.html](./assets/hero-template.html) to `<task_dir>/index.html`.
-   - Use `edit_file` to update ONLY the `// >>> SCENE_CONFIG_START` ... `// <<< SCENE_CONFIG_END` block: calibrate layer `depth`, optional subtle `blurPx` on `L1`, gentle organic `motion` only on floating/living elements, palette-matched accent/theme colors, and (in Hero mode) real domain copy + `layout`/`scrim`/`backdropTitle`. Do NOT inject synthetic Canvas particles, snow/rain generators, or decorative overlays—keep the visuals 100% pure native artwork pixels.
+1. **Create `<task_dir>/index.html` (Base64 single-file HTML by default)**:
+   - For **`preview`**, **`wallpaper`**, or **`gif`-first** workflows: copy [preview-template.html](./assets/preview-template.html) to `<task_dir>/index.html`. (Keep `wallpaperMode: false` by default so `index.html` opens with controls while `index.html?wallpaper=1` runs in full-bleed wallpaper mode.)
+   - For **`hero`** workflows: copy [hero-template.html](./assets/hero-template.html) to `<task_dir>/index.html` (or `<task_dir>/hero.html` when generating both Preview and Hero in one task).
+   - Use `edit_file` to update ONLY the `// >>> SCENE_CONFIG_START` ... `// <<< SCENE_CONFIG_END` block: calibrate layer `depth`, optional subtle `blurPx` on `L1`, gentle organic `motion` only on floating/living elements, palette-matched accent/theme colors, and (in Hero mode) real domain copy + `layout`/`scrim`/`backdropTitle`. Keep the visuals 100% pure native artwork pixels.
+   - **Always inline the RGBA layers as Base64 data URIs directly into the generated HTML** (and do not output a second non-inlined HTML copy):
+     ```bash
+     node "<SKILL_DIR>/scripts/export_media.mjs" --html "<task_dir>/index.html" --inline
+     ```
+     *(If you also created `<task_dir>/hero.html`, run `--html "<task_dir>/hero.html" --inline` on it as well.)*
+     Why: inlining layers as Base64 makes `index.html` a portable single file where double-clicking directly in any browser supports both smooth 2.5D interaction AND all in-browser Canvas exports (MP4/WebM, GIF, Wallpaper Engine `.zip`, All-in-One `.zip`).
 
-2. **Export Live Wallpaper / GIF / Standalone HTML as requested** using [export_media.mjs](./scripts/export_media.mjs):
+2. **Export Live Wallpaper / GIF / All-in-One ZIP as requested** using [export_media.mjs](./scripts/export_media.mjs):
    - **Seamless-loop GIF** (`ffmpeg` 2-pass palettegen when installed, or built-in pure-JS LZW encoder):
      ```bash
      node "<SKILL_DIR>/scripts/export_media.mjs" --html "<task_dir>/index.html" \
@@ -120,23 +126,19 @@ Read [web-parallax-engine.md](./references/web-parallax-engine.md) when customiz
      node "<SKILL_DIR>/scripts/export_media.mjs" --html "<task_dir>/index.html" \
        --mp4 "<task_dir>/output/wallpaper_25d_60fps.mp4" --trajectory orbit --amplitude 1.0 --fps 60 --duration 10
      ```
-   - **Wallpaper Engine Bundle + All-in-One ZIP** (packages `index.html`, `hero.html` if present, `layers/`, `project.json`, `preview.gif`, GIF & MP4 into one `.zip`):
+   - **Wallpaper Engine Bundle + All-in-One ZIP** (packages single-file `index.html`, `hero.html` if present, `project.json`, `preview.gif`, GIF & MP4 into one `.zip`):
      ```bash
      node "<SKILL_DIR>/scripts/export_media.mjs" --html "<task_dir>/index.html" \
+       --inline \
        --mp4 "<task_dir>/output/wallpaper_25d_60fps.mp4" \
        --gif "<task_dir>/output/parallax_25d.gif" \
        --wallpaper-project \
        --zip "<task_dir>/output/banana3_25d_bundle.zip"
-     ```
-   - **Single-File Standalone HTML** (inlines `layers/*.png` as Base64 for portable sharing and direct `file://` in-browser export):
-     ```bash
-     node "<SKILL_DIR>/scripts/export_media.mjs" --html "<task_dir>/index.html" \
-       --bundle-html "<task_dir>/output/standalone_25d.html"
      ```
    *(All flags above can be combined into a single command!)*
 
 ### Step 6 — Real Browser / Media QA & Delivery
 
 1. Open `<task_dir>/index.html` in a real browser (using the `browser` subagent or a local preview) to confirm clean rendering, smooth calm parallax, readable Hero copy (desktop `1440×900` + mobile `390×844`), and clean `3D 拆层` separation.
-2. If GIF or MP4 was exported, verify the file exists and size is reasonable (inspecting the GIF with `read_file` or verifying MP4 stream metadata via `ffprobe` if available).
-3. Deliver clickable links to all produced files (`index.html`, `output/*.gif`, `output/*.mp4`, `output/standalone_25d.html`, `project.json`, `prompts.md`, `layers/`) with concise usage notes (e.g., how to import into Wallpaper Engine/Lively/Plash, press `H` / `Shift+D`, or embed the Hero section).
+2. If GIF, MP4, or ZIP was exported, verify the file exists and integrity checks pass (`ffprobe` / `unzip -t`).
+3. Deliver clickable links to all produced files (`index.html`, `hero.html`, `output/*.gif`, `output/*.mp4`, `output/*.zip`, `project.json`, `prompts.md`) with concise usage notes.
